@@ -45,10 +45,8 @@ void PrintFreeBlockLists()
 //===========================
 __inline__ uint32 get_block_size(void *va)
 {
-	//TODO: [PROJECT'26.GM#1] DYNAMIC ALLOCATOR - [1] get_block_size
-	//Your code is here
-	//Comment the following line
-	panic("get_block_size() not implemented");
+	struct  BlockMetaData * mkanEllevelfelblock = (uint32 * va) - META_DATA_SIZE;
+	return BLOCK_SIZE(mkanEllevelfelblock->level);
 
 }
 //===========================
