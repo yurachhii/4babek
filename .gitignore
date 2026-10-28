@@ -1,0 +1,13 @@
+# Ignore everything
+/*
+
+# Keep only these three directories
+!/inc/
+!/kern/
+!/lib/
+!README.md
+
+# Track all files and subdirectories inside them
+!/inc/**
+!/kern/**
+!/lib/**
