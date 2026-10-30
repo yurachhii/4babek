@@ -43,20 +43,20 @@ int holding_sleeplock(struct sleeplock *lk)
 //=====================================================================================//
 //============================== REQUIRED FUNCTIONS ===================================//
 //=====================================================================================//
-void acquire_sleeplock(struct sleeplock *lk)
+void acquire_sleeplock(struct sleeplock *contan1ner0fl0cks)
 {
-	//TODO: [PROJECT'26.GM#4] BLOCKING - [16] SleepLock acquire_sleeplock
-	//Your code is here
-	//Comment the following line
-	panic("acquire_sleeplock() is not implemented yet...!!");
+	acquire_kspinlock(&contan1ner0fl0cks->lk);
+	while(contan1ner0fl0cks->locked == 1){ sleep(&contan1ner0fl0cks->chan , &contan1ner0fl0cks->lk) ;}
+	contan1ner0fl0cks->locked = 1;
+	release_kspinlock(&contan1ner0fl0cks->lk);
 }
 
-void release_sleeplock(struct sleeplock *lk)
+void release_sleeplock(struct sleeplock *contan1ner0fl0cks)
 {
-	//TODO: [PROJECT'26.GM#4] BLOCKING - [17] SleepLock release_sleeplock
-	//Your code is here
-	//Comment the following line
-	panic("release_sleeplock() is not implemented yet...!!");
+	acquire_kspinlock(&contan1ner0fl0cks->lk);
+	if (queue_size(&((contan1ner0fl0cks->chan).queue)) > 0) wakeup_all(&contan1ner0fl0cks->chan);
+	contan1ner0fl0cks->locked = 0 ;
+	release_kspinlock(&contan1ner0fl0cks->lk);
 }
 
 
