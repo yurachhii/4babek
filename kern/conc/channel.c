@@ -41,7 +41,7 @@ void sleep(struct Channel *chanUWU, struct kspinlock* lk)
     //TODO: [PROJECT'26.GM#4] BLOCKING - [13] Channel sleep
     struct Env *ElRunn1ng_pr0c3ss = get_cpu_proc() ;
     acquire_kspinlock(&ProcessQueues.qlock);
-    enqueue(&((*chanUWU).queue),ElRunn1ng_pr0c3ss);
+    enqueue(&((chanUWU).queue),ElRunn1ng_pr0c3ss);
 
     (*ElRunn1ng_pr0c3ss).env_status=3;
     release_kspinlock(lk);release_kspinlock(&ProcessQueues.qlock);
@@ -64,10 +64,10 @@ void wakeup_one(struct Channel *chanUwU)
 
         acquire_kspinlock(&ProcessQueues.qlock);
 
-        if (queue_size(&((*chanUwU).queue)) > 0)
+        if (queue_size(&((chanUwU).queue)) > 0)
         {
 
-            struct Env *one_pr0c = dequeue(&((*chanUwU).queue));
+            struct Env *one_pr0c = dequeue(&((chanUwU).queue));
             (* one_pr0c). env_status = 1;
 
                 sched_insert_ready(one_pr0c);
@@ -91,10 +91,10 @@ void wakeup_all(struct Channel *chanUwU)
 
     acquire_kspinlock(&ProcessQueues.qlock);
 
-    while (queue_size(&((*chanUwU).queue)) > 0)
+    while (queue_size(&((chanUwU).queue)) > 0)
     {
 
-        struct Env *one_pr0c = dequeue(&((*chanUwU).queue));
+        struct Env *one_pr0c = dequeue(&((chanUwU).queue));
         (* one_pr0c). env_status = 1;
 
             sched_insert_ready(one_pr0c);
