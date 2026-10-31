@@ -36,12 +36,19 @@ void init_channel(struct Channel *chan, char *name)
 // Atomically release lock and sleep on chan.
 // Reacquires lock when awakened.
 // Ref: xv6-x86 OS code
-void sleep(struct Channel *chan, struct kspinlock* lk)
+void sleep(struct Channel *chanUWU, struct kspinlock* lk)
 {
-	//TODO: [PROJECT'26.GM#4] BLOCKING - [13] Channel sleep
-	//Your code is here
-	//Comment the following line
-	panic("sleep() is not implemented yet...!!");
+    //TODO: [PROJECT'26.GM#4] BLOCKING - [13] Channel sleep
+    struct Env *ElRunn1ng_pr0c3ss = get_cpu_proc() ;
+    acquire_kspinlock(&ProcessQueues.qlock);
+    enqueue(&((chanUWU).queue),ElRunn1ng_pr0c3ss);
+
+    (*ElRunn1ng_pr0c3ss).env_status=3;
+    release_kspinlock(lk);release_kspinlock(&ProcessQueues.qlock);
+
+    sched() ;acquire_kspinlock(lk);
+
+
 }
 
 //==================================================
@@ -51,13 +58,26 @@ void sleep(struct Channel *chan, struct kspinlock* lk)
 // The qlock must be held.
 // Ref: xv6-x86 OS code
 // chan MUST be of type "struct Env_Queue" to hold the blocked processes
-void wakeup_one(struct Channel *chan)
+void wakeup_one(struct Channel *chanUwU)
 {
-	//TODO: [PROJECT'26.GM#4] BLOCKING - [14] Channel wakeup_one
-	//Your code is here
-	//Comment the following line
-	panic("wakeup_one() is not implemented yet...!!");
+
+
+        acquire_kspinlock(&ProcessQueues.qlock);
+
+        if (queue_size(&((chanUwU).queue)) > 0)
+        {
+
+            struct Env *one_pr0c = dequeue(&((chanUwU).queue));
+            (* one_pr0c). env_status = 1;
+
+                sched_insert_ready(one_pr0c);
+
+        }
+        release_kspinlock(&ProcessQueues.qlock);
+
+
 }
+
 
 //====================================================
 // 4) WAKEUP ALL BLOCKED PROCESSES ON A GIVEN CHANNEL:
@@ -66,11 +86,20 @@ void wakeup_one(struct Channel *chan)
 // The queues lock must be held.
 // Ref: xv6-x86 OS code
 // chan MUST be of type "struct Env_Queue" to hold the blocked processes
-void wakeup_all(struct Channel *chan)
+void wakeup_all(struct Channel *chanUwU)
 {
-	//TODO: [PROJECT'26.GM#4] BLOCKING - [15] Channel wakeup_all
-	//Your code is here
-	//Comment the following line
-	panic("wakeup_all() is not implemented yet...!!");
+
+    acquire_kspinlock(&ProcessQueues.qlock);
+
+    while (queue_size(&((chanUwU).queue)) > 0)
+    {
+
+        struct Env *one_pr0c = dequeue(&((chanUwU).queue));
+        (* one_pr0c). env_status = 1;
+
+            sched_insert_ready(one_pr0c);
+
+    }
+    release_kspinlock(&ProcessQueues.qlock);
 }
 
