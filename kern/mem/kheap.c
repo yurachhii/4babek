@@ -11,43 +11,21 @@
 #ifndef PERM_BUDDY
 #define PERM_BUDDY 0x400
 #endif
-#define MAGIC 0xA110c8ED
-#define hider_size (sizeof(struct alloccheader))
 struct kspinlock ellockk;
 uint32 elfram2V[0x100000];
+#define Afree 1
+#define Aused 2
 #define pageindex(virtual_address) ((((uint32)(virtual_address))-KERNEL_HEAP_START)/PAGE_SIZE)
 #define pageVA(elindex) (KERNEL_HEAP_START+(elindex)*PAGE_SIZE)
-
 struct pagearea{
 	uint32 elsize;
+	uint32 elstatus;
+	LIST_ENTRY(pagearea) prev_next_info;
 };
-struct freearea{
-	uint32 elsize;
-	uint32 elstart;
-	LIST_ENTRY(freearea)prev_next_info;
-
-};
-LIST_HEAD(FAlist,freearea);
-struct FAlist elfree;
-struct FAlist recyclednodes;
-struct freearea nodepool[2*NUM_OF_KHEAP_PAGES];
-uint32 pooln;
-uint16 pageref[NUM_OF_KHEAP_PAGES];
-struct alloccheader{
-	uint32 elsize;
-	uint32 elmagic;
-};
+LIST_HEAD(PGAreaList,pagearea);
+struct PGAreaList elfreeAreas;
 struct pagearea PGinfo[NUM_OF_KHEAP_PAGES];
-static struct freearea* getnode(void){
-	struct freearea *n;
-	if(LIST_FIRST(&recyclednodes)!=NULL){//x node fadya w kanet mosta5dma 'bl keda?
-	n=LIST_FIRST(&recyclednodes);//ha5odha
-	LIST_REMOVE(&recyclednodes,n);//ha4elha mn elrecycled
-	return n;
-	}
-	if(pooln >=2*NUM_OF_KHEAP_PAGES)panic("nodepool exhausted");//elarr de 5elst
-	return &nodepool[pooln++];//renturn current &polln++
-}
+
 /************************************************************************************/
 //==================================================================================//
 //============================== GIVEN FUNCTIONS ===================================//
@@ -71,6 +49,40 @@ void kheap_init()
 	//==================================================================================
 }
 /************************************************************************************/
+static uint32 reseringPGs(uint32 num){
+  struct pagearea *iterrator,*elthat=NULL,*worst=NULL;
+  uint32 elindex;
+  LIST_FOREACH(iterrator,&elfreeAreas,pagearea){
+    if(iterrator->elsize==num){
+	  elthat=iterrator;break;
+     }
+    if(iterrator->elsize >num && (worst==NULL|| iterrator->elsize > worst->elsize)){
+	  worst=iterrator;
+     }
+  }
+  if(elthat){
+	  LIST_REMOVE(&elfreeAreas,elthat);
+	  elindex=elthat-PGinfo;
+   }
+  else if(worst){
+	elindex=worst-PGinfo;
+	LIST_REMOVE(&elfreeAreas,worst);
+	uint32 elfaddy=worst->elsize-num;
+	PGinfo[elindex+num].elsize=elfaddy;
+    PGinfo[elindex+num].elstatus=Afree;
+    LIST_INSERT_HEAD(&elfreeAreas,&PGinfo[elindex+num]);
+  }
+  else{
+	uint32 elleft=(KERNEL_HEAP_MAX - kheapPageAllocBreak)/PAGE_SIZE;
+	if(num>elleft)return 0;
+	elindex=pageindex(kheapPageAllocBreak);
+	kheapPageAllocBreak+=(num*PAGE_SIZE);
+  }
+ PGinfo[elindex].elsize=num;
+ PGinfo[elindex].elstatus=Aused;
+
+return pageVA(elindex);
+}
 //==================================================================================//
 //============================ REQUIRED FUNCTIONS ==================================//
 //==================================================================================//
@@ -87,7 +99,7 @@ void* create_buddy_space()
 	//bool thererused=0;
 	//int allocatingtmam;
 	//int elmapingtmam;
-	/*struct FrameInfo *elframme;
+	struct FrameInfo *elframme;//
 	bool maskaelkey = holding_kspinlock(&ellockk);
 	if (!maskaelkey) acquire_kspinlock(&ellockk);
 	//uint32 *elpttable;
@@ -96,24 +108,24 @@ void* create_buddy_space()
     	if (!maskaelkey) release_kspinlock(&ellockk);
         return NULL;
     }
-*/
+
 	/*for( searching=kheapPageAllocStart; searching<kheapPageAllocBreak;searching+=PAGE_SIZE){
 		struct FrameInfo *A=get_frame_info(ptr_page_directory,searching,&elpttable);
 		if(A==NULL){
 			thererused=1;
 			*/
-		/*	allocate_frame(&elframme);
+			allocate_frame(&elframme);
 			map_frame(ptr_page_directory, elframme, searching, PERM_WRITEABLE);
 			pt_set_page_permissions(ptr_page_directory, searching, PERM_BUDDY, 0);
 			elfram2V[to_frame_number(elframme)]=searching;
 			if (!maskaelkey) release_kspinlock(&ellockk);
 			return (void*)searching;
-*/
-searching=(uint32)kmalloc(PAGE_SIZE);
-if(searching==0)return NULL;
-pt_set_page_permissions(ptr_page_directory, searching, PERM_BUDDY, 0);
-return (void*)searching;
-//if (!maskaelkey) release_kspinlock(&ellockk);
+
+
+
+
+
+	//if (!maskaelkey) release_kspinlock(&ellockk);
 	//return NULL;
 
 }
@@ -142,10 +154,11 @@ void* kmalloc(unsigned int size)
 	  PAGES) IS REQUIRED */
 	bool maskaelkey = holding_kspinlock(&ellockk);
 	void *ptr;
-
-	uint32 online,needed,st,chosen_start,before,after,elpages,pindex,itrend;
-	struct freearea *itr,*chosen_area=NULL,*lastfree=NULL,*elnew=NULL;
-	if(size==0)return NULL;
+	struct FrameInfo *elframme;
+    uint32 elsearching ,itr ,address;
+    if(size==0){
+	  return NULL;
+     }
 
     if (size <= DYN_ALLOC_MAX_BLOCK_SIZE)
 	{
@@ -155,112 +168,28 @@ void* kmalloc(unsigned int size)
 		return (void*)ptr;
 	}
 
-	 if(size>KERNEL_HEAP_MAX-KERNEL_HEAP_START) return NULL;
-
-     if(size%PAGE_SIZE==0)online=1;
-     else online=0;
-
-     needed=online ? size :ROUNDUP(size+hider_size,hider_size);
- 	 if (!maskaelkey) acquire_kspinlock(&ellockk);
-
-     LIST_FOREACH(itr ,&elfree,freearea){
-    	 itrend= itr->elstart+itr->elsize;//b7seb elend
-         st=online ? ROUNDUP(itr->elstart,PAGE_SIZE):itr->elstart;
-         if(st>itrend)continue;//aqal mn 8b
-         if(itrend-st<needed)continue;//m4 kefaya
-         if(st==itr->elstart&&itr->elsize==needed){//elbest
-    	     chosen_area=itr;
-             chosen_start=st;
-             break;
-          }
-         if(chosen_area==NULL||itr->elsize>chosen_area->elsize){
-        	 chosen_area=itr;
-        	 chosen_start=st;//w hnkmel searching(worst)
-         }
-
-      }
-
-     if(chosen_area==NULL){//hn7lq elbreak
-    	 uint32 base;
-         lastfree=LIST_LAST(&elfree);
-         if(lastfree!=NULL&& lastfree->elstart+lastfree->elsize==kheapPageAllocBreak)
-    	      base=lastfree->elstart;
-         else
-    	      base=kheapPageAllocBreak;
-
-         st=online?ROUNDUP(base,PAGE_SIZE):base;
-         if(needed>KERNEL_HEAP_MAX-st){
-    	    if (!maskaelkey) release_kspinlock(&ellockk);
-    	 	return NULL;
-         }
-         elpages=ROUNDUP((st+needed)-kheapPageAllocBreak,PAGE_SIZE)/PAGE_SIZE;
-         if(elpages>(KERNEL_HEAP_MAX-kheapPageAllocBreak)/PAGE_SIZE){
-    	    if (!maskaelkey) release_kspinlock(&ellockk);
-    	 	return NULL;
-          }
-         if(lastfree!=NULL&&lastfree->elstart+lastfree->elsize==kheapPageAllocBreak){
-    	    lastfree->elsize+=elpages*PAGE_SIZE;
-          }
-         else{
-    	    elnew=getnode();
-    	    elnew->elstart=kheapPageAllocBreak;
-    	    elnew->elsize=elpages*PAGE_SIZE;
-    	     LIST_INSERT_TAIL(&elfree,elnew);
-          }
-
-         kheapPageAllocBreak+=elpages*PAGE_SIZE;
-         chosen_area=LIST_LAST(&elfree);
-         chosen_start=st;
-     }
-     //bhndel ellists
-     before=chosen_start-chosen_area->elstart;
-     after=(chosen_area->elstart+chosen_area->elsize)-(chosen_start+needed);
-     if(after==0&&before==0)
-	  {
-	    LIST_REMOVE(&elfree,chosen_area);
-	    LIST_INSERT_HEAD(&recyclednodes,chosen_area);
-
-	  }
-     else if(after>0&&before==0){
-	    chosen_area->elstart=chosen_start+needed;
-	    chosen_area->elsize=after;
-     }
-     else if(before>0&&after==0){
-	   chosen_area->elsize=before;
-       //elstart zy ma hya
-     }
-     else{//before&after>0
-	    chosen_area->elsize=before;
-	    elnew=getnode();//ba5od node 3shan elafter
-	    elnew->elstart=chosen_start+needed;
-	    elnew->elsize=after;
-	    LIST_INSERT_AFTER(&elfree,chosen_area,elnew);
-      }
-
-     for(pindex=pageindex(chosen_start);pindex<=pageindex(chosen_start+needed-1);pindex++){
-	    if(pageref[pindex]==0){
-		   struct FrameInfo *fi;
-		   allocate_frame(&fi);
-		   map_frame(ptr_page_directory,fi,pageVA(pindex),PERM_WRITEABLE);
-		   pt_set_page_permissions(ptr_page_directory,pageVA(pindex),0,PERM_BUDDY);
-		   elfram2V[to_frame_number(fi)]=pageVA(pindex);
-	    }
-	    pageref[pindex]++;
-      }
-    if(online){
-	    PGinfo[pageindex(chosen_start)].elsize=needed;
-	    ptr=(void*)chosen_start;
-     }
     else{
-	    struct alloccheader *header=(struct alloccheader*)chosen_start;
-	    header->elsize=needed;
-	    header->elmagic=MAGIC;
-	    ptr=(void*)(chosen_start+hider_size);
+	    if(size>KERNEL_HEAP_MAX-KERNEL_HEAP_START){
+		  return NULL;
+	     }
+
+    	uint32 num=ROUNDUP(size,PAGE_SIZE)/PAGE_SIZE;
+	    if(!maskaelkey)acquire_kspinlock(&ellockk);
+	    elsearching =reseringPGs(num);
+	    if(elsearching==0){
+		    if(!maskaelkey)release_kspinlock(&ellockk);
+		    return NULL;
+	    }
+	    for( itr=0;itr<num ;itr++){
+	        	address=elsearching+itr*PAGE_SIZE;
+	        	allocate_frame(&elframme);
+	        	map_frame(ptr_page_directory,elframme,address,PERM_WRITEABLE);
+				pt_set_page_permissions(ptr_page_directory, address,0, PERM_BUDDY);
+	        	elfram2V[to_frame_number(elframme)]=address;
+	        }
+	        if(!maskaelkey)release_kspinlock(&ellockk);
+	        return (void*)elsearching;
      }
-    if (!maskaelkey) release_kspinlock(&ellockk);
-    	 	return ptr;
-
-
 
 }
 
