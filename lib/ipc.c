@@ -6,36 +6,34 @@
  */
 #include <inc/syscall.h>
 #include <inc/lib.h>
-
+#include <kern/cpu/sched_helpers.h>
 
 /********************/
 /*User IPC Functions*/
 /********************/
 int ipc_create_data_message(uint8 *data, uint16 length, struct Message* msg)
 {
-	//TODO: [PROJECT'26.IM#4] IPC#1 - [1] ipc_create_data_message
-	//Your code is here
-	//Comment the following line
-	panic("ipc_create_data_message() is not implemented yet...!!");
-	//Note: msg is a return param (passed by reference)
+	if(length>MSG_MAX_SIZE || length<0){return E_MB_INV_MSG ;}
+
+	for(int loopers=0 ; loopers<length ; loopers++) { msg->data[loopers] = data[loopers];}
+	msg->length = length ;
+	msg->type = MSG_DATA ;
 
 	return 0;
 }
 int ipc_send(uint32 destMailboxHandle, struct Message *msg)
 {
-	//TODO: [PROJECT'26.IM#4] IPC#1 - [4] ipc_send
-	//Your code is here
-	//Comment the following line
-	panic("ipc_send() is not implemented yet...!!");
-
+	if(myEnv->env_id != msg->senderID||msg->length>MSG_MAX_SIZE ){return E_MB_OPER_FAILED;}
+	int resulty = sys_ipc_send(destMailboxHandle , msg);
+	if(resulty<0) {panic("ipc_send() paniced with error %d",resulty);}
+	return resulty;
 }
 int ipc_receive(uint32 srcMailboxHandle, struct Message *msg)
 {
-	//TODO: [PROJECT'26.IM#4] IPC#1 - [6] ipc_receive
-	//Your code is here
-	//Comment the following line
-	panic("ipc_receive() is not implemented yet...!!");
-
+	if((myEnv->env_id!= msg->receiverID&&msg->receiverID!= UINT_MAX)||msg->length>MSG_MAX_SIZE ){return E_MB_OPER_FAILED;}
+	int resulty =  sys_ipc_send(srcMailboxHandle,msg);
+	if(resulty<0) panic("ipc_receive() paniced with error %d",resulty);
+	return resulty;
 }
 int ipc_broadcast(uint32 destMailboxHandle, struct Message *msg)
 {
