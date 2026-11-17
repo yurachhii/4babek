@@ -4,8 +4,8 @@
  *  Created on: Sep 28, 2026
  *      Author: HP
  */
+#include<inc/error.h>
 #include <kern/ipc/ipc.h>
-
 
 //==================================================================================//
 //============================== GIVEN FUNCTIONS ===================================//
@@ -47,12 +47,18 @@ void free_mailbox_handle(struct Env* e, struct MailboxHandle* mailboxHandle)
 /**********************/
 int ipc_create_env_mailbox(struct Env *e, uint32 mailboxSize)
 {
-	//TODO: [PROJECT'26.IM#4] IPC#1 - [2] ipc_create_env_mailbox
-	//Your code is here
-	//Comment the following line
-	warn("Not Implemented Yet!");
-
-	//Note: this function already called in initialize_environment(...)
+	struct Mailbox *ma1lboss = kmalloc(sizeof(struct Mailbox));
+	if(ma1lboss == NULL) return E_NO_MEM ;
+	ma1lboss->msgsCnt = 0 ;
+	ma1lboss->msgsMaxCnt = mailboxSize ;
+	ma1lboss->ownerID = e->env_id ;
+	LIST_INIT(&ma1lboss->messages);
+	init_channel(&ma1lboss->blockedReceivers);
+	init_chanel(&ma1lboss->blockedSenders);
+	init_kspinlock(&ma1lboss->lk);
+	memset(&ma1lboss->receivers,0,MB_MAX_RECEIVERS);
+	memset(&ma1lboss->senders,0,MB_MAX_SENDERS);
+	e->myMailBox = ma1lboss;
 	return 0;
 }
 int ipc_delete_env_mailbox(struct Env *e)
