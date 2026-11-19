@@ -80,7 +80,7 @@ static uint32 reseringPGs(uint32 num){
 	kheapPageAllocBreak+=(num*PAGE_SIZE);
   }
  PGinfo[elindex].elsize=num;
- PGinfo[elindex].elstatus=Aused;//طيب و باقي البيجز ليه مش بيتعملوا انهم بقوا يوسد
+ PGinfo[elindex].elstatus=Aused;
 
 return pageVA(elindex);
 }
@@ -341,9 +341,9 @@ unsigned int kheap_virtual_address(unsigned int physical_address)
 	//Your code is here
 	//Comment the following line
 	//panic("kheap_virtual_address() is not implemented yet...!!");
-	uint32 elfremoz = PPN(physical_address);//اشوف حتة ال 0اندكس و ال1 اندكس
+	uint32 elfremoz = PPN(physical_address);
 	if(elfremoz>=number_of_frames){
-		return 0;//مفروض ماشية زيرو اندكس .طب فوق لما بحسب الفريم نمبر بحسبه زيرو اندكس
+		return 0;
 	}
 	uint32 elbase= elfram2V[elfremoz];
 	if(elbase==0){
