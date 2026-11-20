@@ -9,7 +9,7 @@
 #include "../conc/ksemaphore.h"
 #include <kern/cpu/cpu.h>
 #ifndef PERM_BUDDY
-#define PERM_BUDDY 0x400
+#define PERM_BUDDY 0x800
 #endif
 struct kspinlock ellockk;
 uint32 elfram2V[0x100000];
@@ -70,7 +70,7 @@ static uint32 reseringPGs(uint32 num){
 	uint32 elfaddy=worst->elsize-num;
 	PGinfo[elindex+num].elsize=elfaddy;
     PGinfo[elindex+num].elstatus=Afree;
-	
+
     LIST_INSERT_HEAD(&elfreeAreas,&PGinfo[elindex+num]);
   }
   else{
@@ -116,7 +116,7 @@ static void freeingPGes(uint32 va)
 		PGinfo[elindex].elstatus = Afree;
 		LIST_INSERT_HEAD(&elfreeAreas, &PGinfo[elindex]);
 	}
-} 
+}
 //==================================================================================//
 //============================ REQUIRED FUNCTIONS ==================================//
 //==================================================================================//
@@ -237,7 +237,7 @@ void* kmalloc(unsigned int size)
 		    return NULL;
 	    }
 	    for( itr=0;itr<num ;itr++){
-			    
+
 	        	address=elsearching+itr*PAGE_SIZE;
 	        	allocate_frame(&elframme);
 	        	map_frame(ptr_page_directory,elframme,address,PERM_WRITEABLE);

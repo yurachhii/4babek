@@ -10,6 +10,7 @@
 
 #include <kern/cpu/sched_helpers.h>
 #include "kspinlock.h"
+#include <inc/queue.h>
 /*******************************************************************************/
 //TODO: [PROJECT'26.GM#4] BLOCKING - [0] GIVEN DATA
 struct Channel
