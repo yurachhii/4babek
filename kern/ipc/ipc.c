@@ -108,18 +108,84 @@ int ipc_get_mailbox(uint32 mailboxHandle, struct Mailbox **mb, uint8 connectType
 /*************************/
 int sys_ipc_send(uint32 destMailboxHandle, struct Message *msg)
 {
-	//TODO: [PROJECT'26.IM#4] IPC#1 - [5] sys_ipc_send
-	//Your code is here
-	//Comment the following line
-	panic("sys_ipc_send() is not implemented yet...!!");
-
+	struct Mailbox *receiverMailBox;
+	if(destMailboxHandle==0){
+		struct Env *receiverAEnv =  envid2env(msg->receiverID , &receiverAEnv , 0);
+		if(receiverAEnv<0 || receiverAEnv->myMailBox ==NULL){
+			return E_MB_NOT_EXIST;
+		}
+		receiverMailBox =  receiverAEnv->myMailBox;
+	}
+	else{
+		receiverMailBox = ipc_get_mailbox(destMailboxHandle ,&receiverMailBox,2);
+		if(receiverMailBox == NULL){return E_MB_NOT_EXIST;}
+		bool Found=0;
+		for(int i =0 ; i < MB_MAX_SENDERS ; i++){
+			if(msg->senderID == receiverMailBox->senders[i]){
+				Found = 1 ;
+				break;
+			}
+		}
+		if(!Found){return E_MB_INV_REQUEST;}
+	}
+	acquire_lock(&receiverMailBox->lk);
+	while(receiverMailBox->msgsCnt >= MSG_MAX_SIZE){
+		sleep(&receiverMailBox->blockedSenders , &receiverMailBox->lk);}
+	struct Message *Resala = kmalloc(sizeof(struct Message));
+	if(Resala==NULL){return E_NO_MEM;}
+	LIST_INSERT_TAIL(&receiverMailBox->messages , Resala);
+	receiverMailBox->msgsCnt++;
+	wakeup_one(&receiverMailBox->blockedReceivers);
+	release_lock(&receiverMailBox->lk);
+	return 0;
 }
+
+
 int sys_ipc_receive(uint32 srcMailboxHandle, struct Message *msg)
 {
-	//TODO: [PROJECT'26.IM#4] IPC#1 - [7] sys_ipc_receive
-	//Your code is here
-	//Comment the following line
-	panic("sys_ipc_receive() is not implemented yet...!!");
+	struct Mailbox *senderMailBox;
+	if(srcMailboxHandle==0){
+			struct Env *senderEnviroment ;
+			int checking = envid2env(msg->senderID , &senderEnviroment , 0);
+			if(checking<0 || senderEnviroment->myMailBox ==NULL){return E_MB_NOT_EXIST;}
+			senderMailBox =  senderEnviroment->myMailBox;
+		}
+	else{
+		int checking = ipc_get_mailbox(srcMailboxHandle ,&senderMailBox,3);
+		if(checking < 0 ||senderMailBox == NULL){return E_MB_NOT_EXIST;}
+		bool Found=0;
+		for(int i =0 ; i<MB_MAX_RECEIVERS ; i++){
+			if(msg->receiverID == senderMailBox->receivers[i]){
+				Found = 1 ;
+				break;
+			}
+		}
+		if(!Found){return E_MB_INV_REQUEST;}
+	}
+
+	acquire_lock(&senderMailBox->lk);
+	while(senderMailBox->msgsCnt==0){
+		sleep(&senderMailBox->blockedReceivers , &senderMailBox->lk);
+	}
+	struct Message *Resala = LIST_FIRST(&senderMailBox->messages);
+	LIST_REMOVE(&senderMailBox->messages , Resala);
+	senderMailBox->msgsCnt--;
+		wakeup_one(&senderMailBox->blockedSenders);
+		if(senderMailBox->msgsCnt==0){wakeup_all(&senderMailBox->blockedSenders);}
+
+	release_lock(&senderMailBox->lk);
+
+	msg->type = Resala->type;
+	msg->length = Resala->length;
+	msg->receiverID = Resala->receiverID ;
+	msg->senderID = Resala->senderID;
+	if(Resala->data!=NULL){
+		for(int i=0 ; i<Resala->length ; i++){msg->data[i] = Resala->data[i];}
+	}
+	if (Resala->data != NULL)
+	    kfree(Resala->data);
+	kfree(Resala);
+return 0;
 
 }
 int sys_ipc_create_mailbox(char *mailboxName)
