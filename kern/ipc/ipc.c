@@ -110,8 +110,9 @@ int sys_ipc_send(uint32 destMailboxHandle, struct Message *msg)
 {
 	struct Mailbox *receiverMailBox;
 	if(destMailboxHandle==0){
-		struct Env *receiverAEnv =  envid2env(msg->receiverID , &receiverAEnv , 0);
-		if(receiverAEnv<0 || receiverAEnv->myMailBox ==NULL){
+		struct Env *receiverAEnv;
+		int checking =  envid2env(msg->receiverID , &receiverAEnv , 0);
+		if(checking<0 || receiverAEnv->myMailBox ==NULL){
 			return E_MB_NOT_EXIST;
 		}
 		receiverMailBox =  receiverAEnv->myMailBox;
