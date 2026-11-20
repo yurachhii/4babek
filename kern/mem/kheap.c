@@ -9,7 +9,7 @@
 #include "../conc/ksemaphore.h"
 #include <kern/cpu/cpu.h>
 #ifndef PERM_BUDDY
-#define PERM_BUDDY 0x400
+#define PERM_BUDDY 0x800
 #endif
 struct kspinlock ellockk;
 uint32 elfram2V[0x100000];
