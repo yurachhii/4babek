@@ -1,5 +1,3 @@
-/* See COPYRIGHT for copyright information. */
-
 #include <inc/x86.h>
 #include <inc/mmu.h>
 #include <inc/error.h>
@@ -919,7 +917,29 @@ void* create_user_kern_stack(uint32* ptr_user_page_directory)
 	//TODO: [PROJECT'26.GM#3] FAULT HANDLER I - [10] create_user_kern_stack
 	//Your code is here
 	//Comment the following line
-	panic("create_user_kern_stack() is not implemented yet...!!");
+//	panic("create_user_kern_stack() is not implemented yet...!!");
+
+	uint32 ptr_userstack_bottom=(USTACKTOP - KERNEL_STACK_SIZE);
+
+
+	for(uint32 userstackVA=ptr_userstack_bottom;userstackVA<USTACKTOP;userstackVA+=PAGE_SIZE){
+
+		uint32 permetions_tt = PERM_PRESENT | PERM_WRITEABLE;
+		if(userstackVA==ptr_userstack_bottom){
+			permetions_tt=0;
+		}
+
+		struct FrameInfo* ptr_frameinformation=NULL;
+		uint32 allocate_el_frame_tt=allocate_frame(&ptr_frameinformation);
+		if(allocate_el_frame_tt!=0)
+			panic("function-> create_user_kern_stack failed to allocate el frame :(\n");
+
+		uint32 map_el_frame_tt=map_frame(ptr_user_page_directory,ptr_frameinformation,userstackVA,permetions_tt);
+		if(map_el_frame_tt!=0)
+			panic("function-> create_user_kern_stack failed to map el frame :(\n");
+
+	}
+	return (void*)ptr_userstack_bottom;
 
 	//allocate space for the user kernel stack.
 	//remember to leave its bottom page as a GUARD PAGE (i.e. not mapped)
@@ -935,7 +955,9 @@ void delete_user_kern_stack(struct Env* e)
 	//TODO: [PROJECT'26.BONUS#3] EXIT #1 - [2] delete_user_kern_stack
 	//TODO: [PROJECT'26.BONUS#4] EXIT #2 - [2] delete_user_kern_stack
 	// Write your code here, remove the panic and write your code
-	panic("delete_user_kern_stack() is not implemented yet...!!");
+//	panic("delete_user_kern_stack() is not implemented yet...!!");
+
+
 
 	//Delete the allocated space for the user kernel stack of this process "e"
 	//remember to delete the bottom GUARD PAGE (i.e. not mapped)
@@ -1208,5 +1230,3 @@ void cleanup_buffers(struct Env* e)
 {
 	panic("Not implemented");
 }
-
-
