@@ -919,8 +919,28 @@ void* create_user_kern_stack(uint32* ptr_user_page_directory)
 	//TODO: [PROJECT'26.GM#3] FAULT HANDLER I - [10] create_user_kern_stack
 	//Your code is here
 	//Comment the following line
-	panic("create_user_kern_stack() is not implemented yet...!!");
+	uint32 ptr_userstack_bottom=(USTACKTOP - KERNEL_STACK_SIZE);
 
+
+	    for(uint32 userstackVA=ptr_userstack_bottom;userstackVA<USTACKTOP;userstackVA+=PAGE_SIZE){
+
+	        uint32 permetions_tt = PERM_PRESENT | PERM_WRITEABLE;
+	        if(userstackVA==ptr_userstack_bottom){
+	            permetions_tt=0;
+	        }
+
+	        struct FrameInfo* ptr_frameinformation=NULL;
+	        uint32 allocate_el_frame_tt=allocate_frame(&ptr_frameinformation);
+	        if(allocate_el_frame_tt!=0)
+	            panic("function-> create_user_kern_stack failed to allocate el frame :(\n");
+
+	        uint32 map_el_frame_tt=map_frame(ptr_user_page_directory,ptr_frameinformation,userstackVA,permetions_tt);
+	        if(map_el_frame_tt!=0)
+	            panic("function-> create_user_kern_stack failed to map el frame :(\n");
+	    }
+	    return (void*)ptr_userstack_bottom;
+#else
+		return NULL;
 	//allocate space for the user kernel stack.
 	//remember to leave its bottom page as a GUARD PAGE (i.e. not mapped)
 	//return a pointer to the start of the allocated space (including the GUARD PAGE)
@@ -1208,5 +1228,4 @@ void cleanup_buffers(struct Env* e)
 {
 	panic("Not implemented");
 }
-
 

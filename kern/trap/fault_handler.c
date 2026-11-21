@@ -170,7 +170,19 @@ void fault_handler(struct Trapframe *tf)
 			//TODO: [PROJECT'26.GM#3] FAULT HANDLER I - [11] Check for invalid pointers
 			//(e.g. pointing to unmarked user heap page, kernel or wrong access rights),
 			//your code is here
-
+			//first case unmarked user heap page
+			            int el_permissions=pt_get_page_permissions(faulted_env->env_page_directory, fault_va);
+			            if(!(el_permissions& PERM_UHPAGE)){
+			                env_exit();
+			            }
+			            //third case  wrong access rights(ya3ny read-only permissions)
+			            else if(!(el_permissions&PERM_WRITEABLE)){
+			                env_exit();
+			            }
+			            //second case Pointing to kernel
+			            else if(fault_va>=KERNEL_BASE){
+			                env_exit();
+			            }
 
 			/*============================================================================================*/
 		}
@@ -270,10 +282,27 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 	{
 		if(isPageReplacmentAlgorithmFIFO())
 		{
-			//TODO: [PROJECT'26.GM#3] FAULT HANDLER I - [12] Placement
-			//Your code is here
-			//Comment the following line
-			panic("page_fault_handler().FIFO PLACEMENT is not implemented yet...!!");
+			//1-first we allocate the faulted_va in memory
+
+			struct FrameInfo* ptr_frameinformation_tt=NULL;
+			uint32 allocate_el_frame_tt=allocate_frame(&ptr_frameinformation_tt);
+			uint32 map_el_frame_tt=map_frame(faulted_env->env_page_directory,ptr_frameinformation_tt,fault_va,PERM_PRESENT|PERM_WRITEABLE);
+            //we check if the faulted page isn't in the page file
+            uint32 pag_stat_in_pf_tt = pf_read_env_page(faulted_env, (void*)fault_va);
+            if (pag_stat_in_pf_tt == E_PAGE_NOT_EXIST_IN_PF){
+                /*if it isn't a stack or a heap page weit must be rejected without harm to the kernel
+                    or other running processes,by exiting the process*/
+                uint32 el_user_stack_range=USTACKTOP - KERNEL_STACK_SIZE;
+                if(!(fault_va>=el_user_stack_range &&fault_va<USTACKTOP)&&
+                                 !(fault_va>=KERNEL_HEAP_START &&fault_va<KERNEL_HEAP_MAX))
+                             {env_exit();
+                             }
+                     }
+            //Add its address to the page working set list and add it to the list tail
+                   struct WorkingSetElement *wse_tt = env_page_ws_list_create_element(faulted_env,fault_va);
+                   LIST_INSERT_TAIL(&(faulted_env->page_WS_active_list), wse_tt);
+
+
 		}
 		else if(isPageReplacmentAlgorithmLRU(PG_REP_LRU_LISTS_APPROX))
 		{
@@ -307,6 +336,5 @@ void __page_fault_handler_with_buffering(struct Env * curenv, uint32 fault_va)
 {
 	panic("this function is not required...!!");
 }
-
 
 
