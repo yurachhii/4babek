@@ -938,9 +938,9 @@ void* create_user_kern_stack(uint32* ptr_user_page_directory)
 	        if(map_el_frame_tt!=0)
 	            panic("function-> create_user_kern_stack failed to map el frame :(\n");
 	    }
-	    return (void*)ptr_userstack_bottom;
+	    return (void*)ptr_userstack_bottom; // must return user stack pointer
 #else
-		return NULL;
+		return NULL; // must return null
 	//allocate space for the user kernel stack.
 	//remember to leave its bottom page as a GUARD PAGE (i.e. not mapped)
 	//return a pointer to the start of the allocated space (including the GUARD PAGE)

@@ -288,7 +288,7 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 			uint32 allocate_el_frame_tt=allocate_frame(&ptr_frameinformation_tt);
 			uint32 map_el_frame_tt=map_frame(faulted_env->env_page_directory,ptr_frameinformation_tt,fault_va,PERM_PRESENT|PERM_WRITEABLE);
             //we check if the faulted page isn't in the page file
-            uint32 pag_stat_in_pf_tt = pf_read_env_page(faulted_env, (void*)fault_va);
+            uint32 pag_stat_in_pf_tt = pf_read_env_page(faulted_env, (void*)fault_va); // -> pass pointer 2nd parameter
             if (pag_stat_in_pf_tt == E_PAGE_NOT_EXIST_IN_PF){
                 /*if it isn't a stack or a heap page weit must be rejected without harm to the kernel
                     or other running processes,by exiting the process*/
@@ -299,6 +299,7 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
                              }
                      }
             //Add its address to the page working set list and add it to the list tail
+            								// changed pointer here
                    struct WorkingSetElement *wse_tt = env_page_ws_list_create_element(faulted_env,fault_va);
                    LIST_INSERT_TAIL(&(faulted_env->page_WS_active_list), wse_tt);
 
