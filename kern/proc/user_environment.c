@@ -945,6 +945,23 @@ void* create_user_kern_stack(uint32* ptr_user_page_directory)
 	//remember to leave its bottom page as a GUARD PAGE (i.e. not mapped)
 	//return a pointer to the start of the allocated space (including the GUARD PAGE)
 #endif
+
+		/*
+		 *
+		 * #if USE_KHEAP
+    void *stack = kmalloc(KERNEL_STACK_SIZE);
+    if (stack == NULL)
+        panic("create_user_kern_stack: kmalloc failed\n");
+
+    // make the bottom page a GUARD PAGE (not present)
+    // adjust to your helper's signature: (pgdir, va, perms_to_set, perms_to_clear)
+    pt_set_page_permissions(ptr_page_directory, (uint32)stack, 0, PERM_PRESENT);
+
+    return stack; // start of allocated space, including the guard page
+#else
+    return NULL;
+#endif
+} */
 }
 
 //===========================================================
