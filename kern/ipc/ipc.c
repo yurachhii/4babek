@@ -6,7 +6,9 @@
  */
 #include<inc/error.h>
 #include <kern/ipc/ipc.h>
-
+#include <kern/mem/kheap.h>
+#include <kern/proc/user_environment.h>
+#include <kern/conc/kspinlock.h>
 //==================================================================================//
 //============================== GIVEN FUNCTIONS ===================================//
 //==================================================================================//
@@ -52,10 +54,10 @@ int ipc_create_env_mailbox(struct Env *e, uint32 mailboxSize)
 	ma1lboss->msgsCnt = 0 ;
 	ma1lboss->msgsMaxCnt = mailboxSize ;
 	ma1lboss->ownerID = e->env_id ;
-	LIST_INIT(&ma1lboss->messages);
-	init_channel(&ma1lboss->blockedReceivers);
-	init_chanel(&ma1lboss->blockedSenders);
-	init_kspinlock(&ma1lboss->lk);
+	LIST_INIT(&(ma1lboss->messages));
+	init_channel(&ma1lboss->blockedReceivers , "Receiver Queue");
+	init_channel(&ma1lboss->blockedSenders,"Sender Queue");
+	init_kspinlock(&ma1lboss->lk , "MB Lock");
 	memset(&ma1lboss->receivers,0,MB_MAX_RECEIVERS);
 	memset(&ma1lboss->senders,0,MB_MAX_SENDERS);
 	e->myMailBox = ma1lboss;
@@ -69,12 +71,12 @@ int ipc_delete_env_mailbox(struct Env *e)
 	acquire_kspinlock(&e->myMailBox->lk);
 
 		struct Message *benv;
-		LIST_FOREACH(benv, &e->myMailBox->messages, Message){
-			LIST_REMOVE(e->myMailBox->messages,benv);
+		LIST_FOREACH(benv, &(e->myMailBox->messages), Message){
+			LIST_REMOVE(&(e->myMailBox->messages),benv);
 			kfree(benv);
 		}
 		struct Env *invenv;
-		LIST_FOREACH(invenv , &e->myMailBox->blockedSenders.queue , Env){
+		LIST_FOREACH(invenv , &(e->myMailBox->blockedSenders.queue) , Env){
 			struct Message *meggesIsMade = kmalloc(sizeof(struct Message));
 			meggesIsMade->senderID = e->env_id ; meggesIsMade->type = MSG_SEND_INV_MB;
 			meggesIsMade->receiverID = invenv->env_id ;meggesIsMade->length =0;
@@ -84,7 +86,7 @@ int ipc_delete_env_mailbox(struct Env *e)
 			release_kspinlock(&invenv->myMailBox->lk);
 		}
 		wakeup_all(&e->myMailBox->blockedSenders);
-		e->myMailBox->msgsCnt = 0 ; e->myMailBox->ownerID = 0 ;e->myMailBox->msgsMaxCnt=0 ; e->myMailBox->name[0] ='/0' ;
+		e->myMailBox->msgsCnt = 0 ; e->myMailBox->ownerID = 0 ;e->myMailBox->msgsMaxCnt=0 ; e->myMailBox->name[0] ='\0' ;
 		memset(e->myMailBox->receivers , 0 , sizeof(e->myMailBox->receivers));
 		memset(e->myMailBox->senders , 0 , sizeof(e->myMailBox->senders));
 	release_kspinlock(&e->myMailBox->lk);
@@ -118,8 +120,8 @@ int sys_ipc_send(uint32 destMailboxHandle, struct Message *msg)
 		receiverMailBox =  receiverAEnv->myMailBox;
 	}
 	else{
-		receiverMailBox = ipc_get_mailbox(destMailboxHandle ,&receiverMailBox,2);
-		if(receiverMailBox == NULL){return E_MB_NOT_EXIST;}
+		int result = ipc_get_mailbox(destMailboxHandle ,&receiverMailBox,2);
+		if(result!=0){return E_MB_NOT_EXIST;}
 		bool Found=0;
 		for(int i =0 ; i < MB_MAX_SENDERS ; i++){
 			if(msg->senderID == receiverMailBox->senders[i]){
@@ -129,15 +131,15 @@ int sys_ipc_send(uint32 destMailboxHandle, struct Message *msg)
 		}
 		if(!Found){return E_MB_INV_REQUEST;}
 	}
-	acquire_lock(&receiverMailBox->lk);
+	acquire_kspinlock(&receiverMailBox->lk);
 	while(receiverMailBox->msgsCnt >= MSG_MAX_SIZE){
 		sleep(&receiverMailBox->blockedSenders , &receiverMailBox->lk);}
 	struct Message *Resala = kmalloc(sizeof(struct Message));
 	if(Resala==NULL){return E_NO_MEM;}
-	LIST_INSERT_TAIL(&receiverMailBox->messages , Resala);
+	LIST_INSERT_TAIL(&(receiverMailBox->messages) , Resala);
 	receiverMailBox->msgsCnt++;
 	wakeup_one(&receiverMailBox->blockedReceivers);
-	release_lock(&receiverMailBox->lk);
+	release_kspinlock(&receiverMailBox->lk);
 	return 0;
 }
 
@@ -164,17 +166,17 @@ int sys_ipc_receive(uint32 srcMailboxHandle, struct Message *msg)
 		if(!Found){return E_MB_INV_REQUEST;}
 	}
 
-	acquire_lock(&senderMailBox->lk);
+	acquire_kspinlock(&senderMailBox->lk);
 	while(senderMailBox->msgsCnt==0){
 		sleep(&senderMailBox->blockedReceivers , &senderMailBox->lk);
 	}
-	struct Message *Resala = LIST_FIRST(&senderMailBox->messages);
-	LIST_REMOVE(&senderMailBox->messages , Resala);
+	struct Message *Resala = LIST_FIRST(&(senderMailBox->messages));
+	LIST_REMOVE(&(senderMailBox->messages), Resala);
 	senderMailBox->msgsCnt--;
 		wakeup_one(&senderMailBox->blockedSenders);
 		if(senderMailBox->msgsCnt==0){wakeup_all(&senderMailBox->blockedSenders);}
 
-	release_lock(&senderMailBox->lk);
+	release_kspinlock(&senderMailBox->lk);
 
 	msg->type = Resala->type;
 	msg->length = Resala->length;

@@ -6,7 +6,7 @@
  */
 #include <inc/syscall.h>
 #include <inc/lib.h>
-#include <kern/cpu/sched_helpers.h>
+
 
 /********************/
 /*User IPC Functions*/
@@ -31,7 +31,7 @@ int ipc_send(uint32 destMailboxHandle, struct Message *msg)
 int ipc_receive(uint32 srcMailboxHandle, struct Message *msg)
 {
 	if((myEnv->env_id!= msg->receiverID&&msg->receiverID!= UINT_MAX)||msg->length>MSG_MAX_SIZE ){return E_MB_OPER_FAILED;}
-	int resulty =  sys_ipc_recieve(srcMailboxHandle,msg);
+	int resulty =  sys_ipc_receive(srcMailboxHandle,msg);
 	if(resulty<0) panic("ipc_receive() paniced with error %d",resulty);
 	return resulty;
 }
