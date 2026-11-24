@@ -919,32 +919,80 @@ void* create_user_kern_stack(uint32* ptr_user_page_directory)
 	//TODO: [PROJECT'26.GM#3] FAULT HANDLER I - [10] create_user_kern_stack
 	//Your code is here
 	//Comment the following line
-	uint32 ptr_userstack_bottom=(USTACKTOP - KERNEL_STACK_SIZE);
 
 
-	    for(uint32 userstackVA=ptr_userstack_bottom;userstackVA<USTACKTOP;userstackVA+=PAGE_SIZE){
 
-	        uint32 permetions_tt = PERM_PRESENT | PERM_WRITEABLE;
-	        if(userstackVA==ptr_userstack_bottom){
-	            permetions_tt=0;
-	        }
+	if(ptr_user_page_directory==NULL){
+		panic("function-> create_user_kern_stack failed");
+	}
 
-	        struct FrameInfo* ptr_frameinformation=NULL;
-	        uint32 allocate_el_frame_tt=allocate_frame(&ptr_frameinformation);
-	        if(allocate_el_frame_tt!=0)
-	            panic("function-> create_user_kern_stack failed to allocate el frame :(\n");
+	void *kernelstack_tt = kmalloc(KERNEL_STACK_SIZE);
+	if (kernelstack_tt == NULL){
+			panic("create_user_kern_stack: kmalloc failed");
+		}
 
-	        uint32 map_el_frame_tt=map_frame(ptr_user_page_directory,ptr_frameinformation,userstackVA,permetions_tt);
-	        if(map_el_frame_tt!=0)
-	            panic("function-> create_user_kern_stack failed to map el frame :(\n");
-	    }
-	    return (void*)ptr_userstack_bottom;
+	uint32 start_va_tt = (uint32)kernelstack_tt;
+	uint32 num_pages_tt = ROUNDUP(KERNEL_STACK_SIZE, PAGE_SIZE) / PAGE_SIZE;
+
+	// bottom page (itr == 0) must be not present (guard page)
+	pt_set_page_permissions(ptr_user_page_directory, start_va_tt, 0, PERM_PRESENT);
+
+	for (uint32 itr = 1; itr < num_pages_tt; itr++){
+
+			uint32 va = start_va_tt + itr * PAGE_SIZE;
+			uint32 *ptr_page_table = NULL;
+			struct FrameInfo *ptr_frameinformation = get_frame_info(ptr_user_page_directory, va, &ptr_page_table);
+
+			if (ptr_frameinformation == NULL){
+
+				int allocate_el_frame_tt = allocate_frame(&ptr_frameinformation);
+				if (allocate_el_frame_tt != 0){
+					panic("function-> create_user_kern_stack failed to allocate el frame :(\n");
+				}
+
+				int map_el_frame_tt= map_frame(ptr_user_page_directory, ptr_frameinformation, va, PERM_PRESENT | PERM_WRITEABLE);
+				if (map_el_frame_tt != 0){
+					panic("function-> create_user_kern_stack failed to map el frame :(\n");
+				}
+			}
+			else
+			{
+				//if va already has a Physical frame update permissions
+				pt_set_page_permissions(ptr_user_page_directory, va, PERM_PRESENT | PERM_WRITEABLE, 0);
+			}
+		}
+
+		//return pointer to the stack
+		return kernelstack_tt;
+
+
+
+
+
+
 #else
-		return NULL;
+		return NULL; // must return null
 	//allocate space for the user kernel stack.
 	//remember to leave its bottom page as a GUARD PAGE (i.e. not mapped)
 	//return a pointer to the start of the allocated space (including the GUARD PAGE)
 #endif
+
+		/*
+		 *
+		 * #if USE_KHEAP
+    void *stack = kmalloc(KERNEL_STACK_SIZE);
+    if (stack == NULL)
+        panic("create_user_kern_stack: kmalloc failed\n");
+
+    // make the bottom page a GUARD PAGE (not present)
+    // adjust to your helper's signature: (pgdir, va, perms_to_set, perms_to_clear)
+    pt_set_page_permissions(ptr_page_directory, (uint32)stack, 0, PERM_PRESENT);
+
+    return stack; // start of allocated space, including the guard page
+#else
+    return NULL;
+#endif
+} */
 }
 
 //===========================================================
@@ -955,7 +1003,7 @@ void delete_user_kern_stack(struct Env* e)
 	//TODO: [PROJECT'26.BONUS#3] EXIT #1 - [2] delete_user_kern_stack
 	//TODO: [PROJECT'26.BONUS#4] EXIT #2 - [2] delete_user_kern_stack
 	// Write your code here, remove the panic and write your code
-	panic("delete_user_kern_stack() is not implemented yet...!!");
+//	panic("delete_user_kern_stack() is not implemented yet...!!");
 
 	//Delete the allocated space for the user kernel stack of this process "e"
 	//remember to delete the bottom GUARD PAGE (i.e. not mapped)
