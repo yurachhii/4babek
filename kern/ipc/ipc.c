@@ -135,8 +135,19 @@ int sys_ipc_send(uint32 destMailboxHandle, struct Message *msg)
 	while(receiverMailBox->msgsCnt >= MSG_MAX_SIZE){
 		sleep(&receiverMailBox->blockedSenders , &receiverMailBox->lk);}
 	struct Message *Resala = kmalloc(sizeof(struct Message));
-	if(Resala==NULL){return E_NO_MEM;}
+	if(Resala==NULL){
+		release_kspinlock(&receiverMailBox->lk);
+		return E_NO_MEM;}
+	Resala->type = msg->type;
+	Resala->length = msg->length;
+	Resala->senderID = msg->senderID;
+	Resala->receiverID = msg->receiverID;
+
+	if(msg->type !=  MSG_NULL)
+  for(int i = 0; i < msg->length; i++) Resala->data[i] = msg->data[i];
+
 	LIST_INSERT_TAIL(&(receiverMailBox->messages) , Resala);
+
 	receiverMailBox->msgsCnt++;
 	wakeup_one(&receiverMailBox->blockedReceivers);
 	release_kspinlock(&receiverMailBox->lk);
@@ -146,47 +157,48 @@ int sys_ipc_send(uint32 destMailboxHandle, struct Message *msg)
 
 int sys_ipc_receive(uint32 srcMailboxHandle, struct Message *msg)
 {
-	struct Mailbox *senderMailBox;
+
+	struct Mailbox *receiverMailBox;
 	if(srcMailboxHandle==0){
-			struct Env *senderEnviroment ;
-			int checking = envid2env(msg->senderID , &senderEnviroment , 0);
-			if(checking<0 || senderEnviroment->myMailBox ==NULL){return E_MB_NOT_EXIST;}
-			senderMailBox =  senderEnviroment->myMailBox;
+			struct Env *receiverEnviroment ;
+			int checking = envid2env(msg->receiverID , &receiverEnviroment , 0);
+			if(checking<0 || receiverEnviroment->myMailBox ==NULL){return E_MB_NOT_EXIST;}
+			receiverMailBox =  receiverEnviroment->myMailBox;
 		}
 	else{
-		int checking = ipc_get_mailbox(srcMailboxHandle ,&senderMailBox,3);
-		if(checking < 0 ||senderMailBox == NULL){return E_MB_NOT_EXIST;}
+		int checking = ipc_get_mailbox(srcMailboxHandle ,&receiverMailBox,3);
+		if(checking < 0 ||receiverMailBox == NULL){return E_MB_NOT_EXIST;}
 		bool Found=0;
 		for(int i =0 ; i<MB_MAX_RECEIVERS ; i++){
-			if(msg->receiverID == senderMailBox->receivers[i]){
+			if(msg->receiverID == receiverMailBox->receivers[i]){
 				Found = 1 ;
 				break;
 			}
 		}
 		if(!Found){return E_MB_INV_REQUEST;}
 	}
+	acquire_kspinlock(&receiverMailBox->lk);
+	while(receiverMailBox->msgsCnt==0){
 
-	acquire_kspinlock(&senderMailBox->lk);
-	while(senderMailBox->msgsCnt==0){
-		sleep(&senderMailBox->blockedReceivers , &senderMailBox->lk);
+		sleep(&receiverMailBox->blockedReceivers , &receiverMailBox->lk);
+
 	}
-	struct Message *Resala = LIST_FIRST(&(senderMailBox->messages));
-	LIST_REMOVE(&(senderMailBox->messages), Resala);
-	senderMailBox->msgsCnt--;
-		wakeup_one(&senderMailBox->blockedSenders);
-		if(senderMailBox->msgsCnt==0){wakeup_all(&senderMailBox->blockedSenders);}
 
-	release_kspinlock(&senderMailBox->lk);
+	struct Message *Resala = LIST_FIRST(&(receiverMailBox->messages));
+	LIST_REMOVE(&(receiverMailBox->messages), Resala);
+	receiverMailBox->msgsCnt--;
+		wakeup_one(&receiverMailBox->blockedSenders);
+		if(receiverMailBox->msgsCnt==0){wakeup_all(&receiverMailBox->blockedSenders);}
+
+	release_kspinlock(&receiverMailBox->lk);
 
 	msg->type = Resala->type;
 	msg->length = Resala->length;
 	msg->receiverID = Resala->receiverID ;
 	msg->senderID = Resala->senderID;
-	if(Resala->data!=NULL){
+	if(Resala->type!=MSG_NULL){
 		for(int i=0 ; i<Resala->length ; i++){msg->data[i] = Resala->data[i];}
 	}
-	if (Resala->data != NULL)
-	    kfree(Resala->data);
 	kfree(Resala);
 return 0;
 
