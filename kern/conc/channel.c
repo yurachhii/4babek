@@ -44,9 +44,10 @@ void sleep(struct Channel *chanUWU, struct kspinlock* lk)
     enqueue(&(chanUWU->queue),ElRunn1ng_pr0c3ss);
 
     (*ElRunn1ng_pr0c3ss).env_status=3;
-    release_kspinlock(lk);release_kspinlock(&ProcessQueues.qlock);
+    release_kspinlock(lk);
 
-    sched() ;acquire_kspinlock(lk);
+    sched() ;
+    release_kspinlock(&ProcessQueues.qlock);acquire_kspinlock(lk);
 
 
 }
