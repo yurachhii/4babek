@@ -46,7 +46,7 @@ static uint32 u_reservingPGs(uint32 num_pages)
 	struct upagearea *EXACT = NULL;
 	struct upagearea *WORST = NULL;
 
-	LIST_FOREACH(Itr, &ufreeAreas, prev_next_info) {
+	LIST_FOREACH(Itr, &ufreeAreas, upagearea) {
 		if (Itr->elsize == num_pages) {
 			EXACT = Itr;
 			break;
@@ -117,7 +117,7 @@ static uint32 u_freeingPGs(uint32 va)
 	}
 
 	struct upagearea *Itr;
-	LIST_FOREACH(Itr, &ufreeAreas, prev_next_info) {
+	LIST_FOREACH(Itr, &ufreeAreas, upagearea) {
 		uint32 PreviousIndex = Itr - uPGinfo;
 		if (PreviousIndex + Itr->elsize == elindex) {
 			LIST_REMOVE(&ufreeAreas, Itr);
