@@ -279,13 +279,13 @@ if (perms & PERM_BUDDY) {
 
 if (va % PAGE_SIZE != 0) {
 	if (!maskaelkey) release_kspinlock(&ellockk);
-	panic("NOT Page Alinged");
+	panic("Invalid Block Start");
 }
 
 uint32 elindex = pageindex(va);
 if (PGinfo[elindex].elstatus != Aused) {
 	if (!maskaelkey) release_kspinlock(&ellockk);
-	panic("invalid Block Start");
+	panic("Already Freed");
 }
 
 uint32 num = PGinfo[elindex].elsize;

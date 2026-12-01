@@ -111,7 +111,24 @@ struct Share* alloc_share(int32 ownerID, char* shareName, uint32 size, uint8 isW
 	//TODO: [PROJECT'26.IM#6] SHARED MEMORY - [1] alloc_share
 	//Your code is here
 	//Comment the following line
-	panic("alloc_share() is not implemented yet...!!");
+	//panic("alloc_share() is not implemented yet...!!");
+	struct share* NewShare = (struct Share*)kmalloc(sizeof(struct Share));
+	if(NewShare == NULL) return NULL;
+
+	NewShare->references = 1;
+	NewShare->ID = (int32)((uint32)NewShare & 0x7FFFFFFF);
+	NewShare->ownerID = ownerID;
+	NewShare->size = size;
+	NewShare->isWritable = isWritable;
+	NewShare->name = sizeof(NewShare->name); //error???
+
+	uint32 NumofPages = ROUNDUP(size, PAGE_SIZE) / PAGE_SIZE;
+	NewShare->framesStorage = (struct FrameInfo**)kmalloc(NumofPages * sizeof(struct FrameInfo*));
+	if(NewShare->framesstorage == NULL) { kfree(NewShare); return NULL; }
+
+	memset(NewShare->framesStorage, 0, NumofPages * sizeof(struct FrameInfo*));
+
+	return NewShare;
 }
 
 
@@ -126,6 +143,75 @@ int create_shared_object(int32 ownerID, char* shareName, uint32 size, uint8 isWr
 	panic("create_shared_object() is not implemented yet...!!");
 
 	struct Env* myenv = get_cpu_proc(); //The calling environment
+	if (myenv == NULL) { return E_NO_SHARE; }
+
+	acquire_kspinlock(&(myenv->shareHandles.handleslock));
+
+	//checking if the name already there.
+	struct ShareHandle* iter = NULL;
+		LIST_FOREACH(iter, &(myenv->shareHandles.share_handles_list), prev_next_info) {
+			if (strcmp(iter->name, shareName) == 0) {
+				release_kspinlock(&(myenv->shareHandles.handleslock));
+				return E_SHARED_MEM_EXISTS;
+			}
+		}
+	if (LIST_EMPTY(&(myenv->__fshl__))) { //checks if there's nothing to remove from the list.
+			release_kspinlock(&(myenv->shareHandles.handleslock));
+			return E_NO_SHARE_HANDLE;
+	}
+	struct ShareHandle* handle = LIST_FIRST(&(myenv->__fshl__));
+	LIST_REMOVE(&(myenv->__fshl__), handle);
+
+	//init the share object.
+	struct Share* NewShare = alloc_share(ownerID, shareName, size, isWritable);
+	if (NewShare == NULL) {
+		LIST_INSERT_HEAD(&(myenv->__fshl__), handle);
+		release_kspinlock(&(myenv->shareHandles.handleslock));
+		return E_NO_SHARE;
+	}
+	handle->ID = NewShare->ID;
+	strncpy(handle->name, shareName, sizeof(handle->name) - 1);
+	handle->name[sizeof(handle->name) - 1] = '\0';
+	LIST_INSERT_HEAD(&(myenv->shareHandles.share_handles_list), handle);
+
+	release_kspinlock(&(myenv->shareHandles.handleslock));
+
+	acquire_kspinlock(&AllShares.shareslock);
+	LIST_INSERT_HEAD(&(AllShares.shares_list), NewShare);
+	release_kspinlock(&AllShares.shareslock);
+
+	uint32 numberofpages = ROUNDUP(size, PAGE_SIZE) / PAGE_SIZE;
+	uint32 virtual_ad = (uint32)virtual_address;
+
+	for (uint32 i = 0; i < numberofpages; i++) {
+			struct FrameInfo* frame = NULL;
+			int ret = allocate_frame(&frame);
+			if (ret != 0 || frame == NULL) {
+				// Rollback previously mapped frames
+				for (uint32 j = 0; j < i; j++) {
+					unmap_frame(myenv->env_page_directory, virtual_ad + j * PAGE_SIZE);
+				}
+				// Remove from global shares_list
+				acquire_kspinlock(&AllShares.shareslock);
+				LIST_REMOVE(&(AllShares.shares_list), NewShare);
+				release_kspinlock(&AllShares.shareslock);
+
+				// Remove handle and return it to free list
+				acquire_kspinlock(&(myenv->shareHandles.handleslock));
+				LIST_REMOVE(&(myenv->shareHandles.share_handles_list), handle);
+				LIST_INSERT_HEAD(&(myenv->__fshl__), handle);
+				release_kspinlock(&(myenv->shareHandles.handleslock));
+
+				kfree(NewShare->framesStorage);
+				kfree(NewShare);
+				return E_NO_SHARE;
+			}
+
+			map_frame(myenv->env_page_directory, frame, virtual_ad + i * PAGE_SIZE, PERM_USER | PERM_WRITEABLE);
+			NewShare->framesStorage[i] = frame;
+		}
+
+		return NewShare->ID;
 }
 
 //==============================
@@ -136,7 +222,30 @@ int get_share_info(int32 ownerID, char* shareName, int *size)
 	//TODO: [PROJECT'26.IM#6] SHARED MEMORY - [2] get_share_info
 	//Your code is here
 	//Comment the following line
-	panic("get_share_info() is not implemented yet...!!");
+	//panic("get_share_info() is not implemented yet...!!");
+	struct Env* OwnerEnv = NULL;
+		int PointertoEnv = envid2env(ownerID, &OwnerEnv, 0);
+		if (PointertoEnv != 0 || OwnerEnv == NULL) {
+			if (size != NULL) *size = 0;
+			return E_SHARED_MEM_NOT_EXISTS;
+		}
+	acquire_kspinlock(&(OwnerEnv->shareHandles.handleslock));
+
+		struct ShareHandle* handle = NULL;
+		LIST_FOREACH(handle, &(OwnerEnv->shareHandles.share_handles_list), prev_next_info) {
+			if (strcmp(handle->name, shareName) == 0) {
+				struct Share* share = (struct Share*)((uint32)handle->ID | 0x80000000);
+				int32 found_id = handle->ID;
+				if (size != NULL) *size = share->size;
+
+				release_kspinlock(&(OwnerEnv->shareHandles.handleslock));
+				return found_id;
+			}
+		}
+
+		release_kspinlock(&(OwnerEnv->shareHandles.handleslock));
+		if (size != NULL) *size = 0;
+		return E_SHARED_MEM_NOT_EXISTS;
 }
 
 //======================
@@ -150,6 +259,36 @@ int get_shared_object(int shareID, void* virtual_address)
 	panic("get_shared_object() is not implemented yet...!!");
 
 	struct Env* myenv = get_cpu_proc(); //The calling environment
+	if (myenv == NULL || shareID < 0) { return E_SHARED_MEM_NOT_EXISTS; }
+
+	struct Share* ShareOB = (struct Share*)((uint32)shareID | 0x80000000);
+
+	acquire_kspinlock(&AllShares.shareslock);
+
+	bool Flag = 0;
+		struct Share* iter = NULL;
+		LIST_FOREACH(iter, &(AllShares.shares_list), prev_next_info) {
+			if (iter == ShareOB && iter->ID == shareID) {
+				Flag = 1;
+				break;
+			}
+		}
+	if (!Flag) {
+			release_kspinlock(&AllShares.shareslock);
+			return E_SHARED_MEM_NOT_EXISTS;
+		}
+	uint32 NumOFPages = ROUNDUP(ShareOB->size, PAGE_SIZE) / PAGE_SIZE;
+	uint32 va = (uint32)virtual_address;
+	uint32 perms = PERM_USER | (ShareOB->isWritable ? PERM_WRITEABLE : 0);
+
+	for (uint32 i = 0; i < NumOFPages; i++) {
+			map_frame(myenv->env_page_directory, ShareOB->framesStorage[i], va + i * PAGE_SIZE, perms);
+		}
+	ShareOB->references++;
+
+	release_kspinlock(&AllShares.shareslock);
+	return 0;
+
 }
 
 //==================================================================================//
