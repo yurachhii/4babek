@@ -112,7 +112,7 @@ struct Share* alloc_share(int32 ownerID, char* shareName, uint32 size, uint8 isW
 	//Your code is here
 	//Comment the following line
 	//panic("alloc_share() is not implemented yet...!!");
-	struct share* NewShare = (struct Share*)kmalloc(sizeof(struct Share));
+	struct Share* NewShare = (struct Share*)kmalloc(sizeof(struct Share));
 	if(NewShare == NULL) return NULL;
 
 	NewShare->references = 1;
@@ -149,7 +149,7 @@ int create_shared_object(int32 ownerID, char* shareName, uint32 size, uint8 isWr
 
 	//checking if the name already there.
 	struct ShareHandle* iter = NULL;
-		LIST_FOREACH(iter, &(myenv->shareHandles.share_handles_list), prev_next_info) {
+		LIST_FOREACH(iter, &(myenv->shareHandles.share_handles_list), ShareHandle) {
 			if (strcmp(iter->name, shareName) == 0) {
 				release_kspinlock(&(myenv->shareHandles.handleslock));
 				return E_SHARED_MEM_EXISTS;
@@ -232,7 +232,7 @@ int get_share_info(int32 ownerID, char* shareName, int *size)
 	acquire_kspinlock(&(OwnerEnv->shareHandles.handleslock));
 
 		struct ShareHandle* handle = NULL;
-		LIST_FOREACH(handle, &(OwnerEnv->shareHandles.share_handles_list), prev_next_info) {
+		LIST_FOREACH(handle, &(OwnerEnv->shareHandles.share_handles_list), ShareHandle) {
 			if (strcmp(handle->name, shareName) == 0) {
 				struct Share* share = (struct Share*)((uint32)handle->ID | 0x80000000);
 				int32 found_id = handle->ID;
@@ -267,7 +267,7 @@ int get_shared_object(int shareID, void* virtual_address)
 
 	bool Flag = 0;
 		struct Share* iter = NULL;
-		LIST_FOREACH(iter, &(AllShares.shares_list), prev_next_info) {
+		LIST_FOREACH(iter, &(AllShares.shares_list), Share) {
 			if (iter == ShareOB && iter->ID == shareID) {
 				Flag = 1;
 				break;
