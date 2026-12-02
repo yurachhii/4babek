@@ -12,3 +12,4 @@ FOS_Developer_Console.bat
 GNUmakefile
 Readme_Project_Port_To_ModernGCC.txt
 boot/
+user/
