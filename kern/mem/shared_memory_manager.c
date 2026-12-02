@@ -120,11 +120,13 @@ struct Share* alloc_share(int32 ownerID, char* shareName, uint32 size, uint8 isW
 	NewShare->ownerID = ownerID;
 	NewShare->size = size;
 	NewShare->isWritable = isWritable;
-	NewShare->name = sizeof(NewShare->name); //error???
+	//NewShare->name = sizeof(NewShare->name); //error???
+	strncpy(NewShare->name, shareName, sizeof(NewShare->name) - 1);
+	NewShare->name[sizeof(NewShare->name) - 1] = '\0';
 
 	uint32 NumofPages = ROUNDUP(size, PAGE_SIZE) / PAGE_SIZE;
 	NewShare->framesStorage = (struct FrameInfo**)kmalloc(NumofPages * sizeof(struct FrameInfo*));
-	if(NewShare->framesstorage == NULL) { kfree(NewShare); return NULL; }
+	if(NewShare->framesStorage == NULL) { kfree(NewShare); return NULL; }
 
 	memset(NewShare->framesStorage, 0, NumofPages * sizeof(struct FrameInfo*));
 
@@ -140,7 +142,7 @@ int create_shared_object(int32 ownerID, char* shareName, uint32 size, uint8 isWr
 	//TODO: [PROJECT'26.IM#6] SHARED MEMORY - [4] create_shared_object
 	//Your code is here
 	//Comment the following line
-	panic("create_shared_object() is not implemented yet...!!");
+	//panic("create_shared_object() is not implemented yet...!!");
 
 	struct Env* myenv = get_cpu_proc(); //The calling environment
 	if (myenv == NULL) { return E_NO_SHARE; }
@@ -256,7 +258,7 @@ int get_shared_object(int shareID, void* virtual_address)
 	//TODO: [PROJECT'26.IM#6] SHARED MEMORY - [6] get_shared_object
 	//Your code is here
 	//Comment the following line
-	panic("get_shared_object() is not implemented yet...!!");
+	//panic("get_shared_object() is not implemented yet...!!");
 
 	struct Env* myenv = get_cpu_proc(); //The calling environment
 	if (myenv == NULL || shareID < 0) { return E_SHARED_MEM_NOT_EXISTS; }
