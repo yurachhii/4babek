@@ -15,6 +15,90 @@ LIST_HEAD(UPGAreaList, upagearea);
 static struct UPGAreaList ufreeAreas;
 static struct upagearea uPGinfo[NUM_OF_UHEAP_PAGES];
 static bool UheaplistInitialized = 0;
+//manar's part 
+//helpers
+#define Afree 1
+#define Aused 2
+#define Abuddy 3
+#define pageindex(virtual_address) ((((uint32)(virtual_address))-USER_HEAP_START)/PAGE_SIZE)
+#define pageVA(elindex) (USER_HEAP_START+(elindex)*PAGE_SIZE)
+struct pagearea{
+	uint32 elsize;//num of pages
+	uint32 elstatus;
+	LIST_ENTRY(pagearea) prev_next_info;
+};
+LIST_HEAD(PGAreaList,pagearea);
+struct PGAreaList elfreeAreas;
+struct pagearea PGinfo[NUM_OF_UHEAP_PAGES];
+
+static uint32 reseringPGs(uint32 num){
+   struct pagearea *iterrator,*elthat=NULL,*worst=NULL;
+   uint32 elindex;
+   LIST_FOREACH(iterrator,&elfreeAreas,pagearea){
+      if(iterrator->elsize==num){
+	     elthat=iterrator;break;
+        }
+      if(iterrator->elsize >num && (worst==NULL|| iterrator->elsize > worst->elsize)){
+	      worst=iterrator;
+        }
+    }
+  if(elthat){
+	  LIST_REMOVE(&elfreeAreas,elthat);
+	  elindex=elthat-PGinfo;
+   }
+  else if(worst){
+	elindex=worst-PGinfo;
+	LIST_REMOVE(&elfreeAreas,worst);
+	uint32 elfaddy=worst->elsize-num;
+	PGinfo[elindex+num].elsize=elfaddy;
+    PGinfo[elindex+num].elstatus=Afree;
+	
+    LIST_INSERT_HEAD(&elfreeAreas,&PGinfo[elindex+num]);
+  }
+  else{
+	uint32 elleft=(USER_HEAP_MAX - uheapPageAllocBreak)/PAGE_SIZE;
+	if(num>elleft)return 0;
+	elindex=pageindex(uheapPageAllocBreak);
+	uheapPageAllocBreak+=(num*PAGE_SIZE);
+  }
+ PGinfo[elindex].elsize=num;
+ PGinfo[elindex].elstatus=Aused;
+
+return pageVA(elindex);
+}
+
+static void ufreeingPGs(uint32 VA){
+	uint32 elindex=pageindex(VA);
+	uint32 num=PGinfo[elindex].elsize;
+	PGinfo[elindex].elsize=0;
+	PGinfo[elindex].elstatus=0;
+
+uint32 next=elindex+num;
+struct pagearea *searching;
+if(pageVA(next)<uheapPageAllocBreak&&PGinfo[next].elstatus==Afree){
+	num=num+PGinfo[next].elsize;
+	LIST_REMOVE(&elfreeAreas,&PGinfo[next]);
+	PGinfo[next].elsize=0;
+	PGinfo[next].elstatus=0;
+}
+LIST_FOREACH(searching,&elfreeAreas,pagearea){
+	uint32 elbefore =searching-PGinfo;
+	if(elbefore+searching->elsize==elindex){
+		LIST_REMOVE(&elfreeAreas,searching);
+		elindex=elbefore;
+		num+=searching->elsize;
+		searching->elsize=0;
+		searching->elstatus=0;break;
+	}
+}
+	if(pageVA(elindex+num)==uheapPageAllocBreak)uheapPageAllocBreak=pageVA(elindex);
+	else{
+		PGinfo[elindex].elsize=num;
+		PGinfo[elindex].elstatus=Afree;
+		LIST_INSERT_HEAD(&elfreeAreas,&PGinfo[elindex]);
+	}
+}
+//end of manar's part
 
 /************************************************************************************/
 //==================================================================================//
@@ -159,17 +243,27 @@ void* create_buddy_space()
 	//TODO: [PROJECT'26.IM#2] USER HEAP - [1] create_buddy_space
 	//Your code is here
 	//Comment the following line
-	panic("create_buddy_space() is not implemented yet...!!");
+	//panic("create_buddy_space() is not implemented yet...!!");
+    uint32 searching=reseringPGs(1);
+	if(searching==0)return NULL;
+	PGinfo[pageindex(searching)].elstatus=Abuddy;
+	sys_allocate_user_mem(searching,PAGE_SIZE);
+	return(void*)searching;
 }
 //=================================
 // [2] DELETE EXISTING BUDDY SPACE:
 //=================================
 void  delete_buddy_space(void *va)
-{
-	//TODO: [PROJECT'26.IM#2] USER HEAP - [2] delete_buddy_space
+{//TODO: [PROJECT'26.IM#2] USER HEAP - [2] delete_buddy_space
 	//Your code is here
 	//Comment the following line
-	panic("delete_buddy_space() is not implemented yet...!!");
+	//panic("delete_buddy_space() is not implemented yet...!!");
+    uint32 searching=(uint32)va;
+	if(searching<USER_HEAP_START||searching>=uheapPageAllocBreak||(searching%PAGE_SIZE!=0)||PGinfo[pageindex(searching)].elstatus!=Abuddy){
+		panic("invalid VA");
+	}
+	sys_free_user_mem(searching,PAGE_SIZE);
+	ufreeingPGs(searching);
 }
 
 /**************************************************/
@@ -189,7 +283,19 @@ void* malloc(uint32 size)
 	//TODO: [PROJECT'26.IM#2] USER HEAP - [3] malloc
 	//Your code is here
 	//Comment the following line
-	panic("malloc() is not implemented yet...!!");
+	//panic("malloc() is not implemented yet...!!");
+	void *ptr;
+	uint32 num,searching;
+	if(size<=DYN_ALLOC_MAX_BLOCK_SIZE){
+		ptr=alloc_block(size);
+        return(void*)ptr;
+	}
+	if(size>USER_HEAP_MAX-USER_HEAP_START)return NULL;
+    num=ROUNDUP(size,PAGE_SIZE)/PAGE_SIZE;
+    searching=reseringPGs(num);
+	if(searching==0)return NULL;
+	sys_allocate_user_mem(searching,num*PAGE_SIZE);
+	return (void*)searching;
 }
 
 //=================================
@@ -200,7 +306,22 @@ void free(void* virtual_address)
 	//TODO: [PROJECT'26.IM#2] USER HEAP - [5] free
 	//Your code is here
 	//Comment the following line
-	panic("free() is not implemented yet...!!");
+	//panic("free() is not implemented yet...!!");
+	uint32 searching=(uint32)virtual_address,num;
+	if(searching<USER_HEAP_START||searching>=uheapPageAllocBreak)
+	panic("invalid VA");
+	if(PGinfo[pageindex(ROUNDDOWN(searching,PAGE_SIZE))].elstatus==Abuddy){
+		free_block(virtual_address);
+	}
+	else if(PGinfo[pageindex(ROUNDDOWN(searching,PAGE_SIZE))].elstatus==Aused&&(searching%PAGE_SIZE==0)){
+		num=PGinfo[pageindex(ROUNDDOWN(searching,PAGE_SIZE))].elsize;
+		sys_free_user_mem(searching,num*PAGE_SIZE);
+		ufreeingPGs(searching);
+	}
+	else{
+		panic("invalid VA");
+	}
+
 }
 
 //=================================
