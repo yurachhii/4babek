@@ -215,16 +215,15 @@ void* smalloc(char *sharedVarName, uint32 size, uint8 isWritable)
 	//Your code is here
 	//Comment the following line
 	//panic("smalloc() is not implemented yet...!!");
-	uint32 RequiredSize = ROUNDUP(size, PAGE_SIZE);
-	uint32 numberofPGes = RequiredSize / PAGE_SIZE;
+	uint32 numberofPGes = ROUNDUP(size, PAGE_SIZE) / PAGE_SIZE;
 
 	uint32 VirtualAddress = reseringPGs(numberofPGes);
-		if (VirtualAddress == 0) { return NULL; }
+	if (VirtualAddress == 0) { return NULL; }
 
 	int ShareID = sys_create_shared_object(sharedVarName, size, isWritable, (void*)VirtualAddress);
 
 	if (ShareID < 0) {
-		    reseringPGs(VirtualAddress);
+			ufreeingPGs(VirtualAddress);
 			return NULL;
 	}
 	return (void*)VirtualAddress;
@@ -249,18 +248,17 @@ void* sget(int32 ownerEnvID, char *sharedVarName)
 	if (shareID < 0 || size == 0) {
 		return NULL;
 	}
-	uint32 RequiredSize = ROUNDUP(size, PAGE_SIZE);
-	uint32 numberofPGes = RequiredSize / PAGE_SIZE;
+	uint32 numberofPGes = ROUNDUP(size, PAGE_SIZE) / PAGE_SIZE;
 
 	uint32 VirtualAddress = reseringPGs(numberofPGes);
 	if (VirtualAddress == 0) {
 			return NULL;
 	}
-	int ret = sys_get_shared_object(shareID, (void*)VirtualAddress);
-	if (ret < 0) {
-		ufreeingPGs(VirtualAddress);
-		return NULL;
-	}
+	if (sys_get_shared_object(shareID, (void*)VirtualAddress) < 0)
+		{
+			ufreeingPGs(VirtualAddress);
+			return NULL;
+		}
 
 	return (void*)VirtualAddress;
 }

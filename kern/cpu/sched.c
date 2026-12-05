@@ -234,7 +234,18 @@ void sched_init_MLFQ(uint8 numOfLevels, uint8 *quantumOfEachLevel, uint32 starvT
 	{
 		//Your code is here
 		//Comment the following line
-		panic("sched_init_MLFQ() is not implemented yet...!!");
+		num_of_ready_queues = numOfLevels;
+		ProcessQueues.env_ready_queues = kmalloc(num_of_ready_queues * sizeof(struct Env_Queue));
+		quantums = kmalloc(num_of_ready_queues * sizeof(uint8));
+
+		for (int i =0; i < num_of_ready_queues ; i++)
+		{
+			quantums[i] = quantumOfEachLevel[i];
+			init_queue(&(ProcessQueues.env_ready_queues[i]));
+		}
+
+		sched_set_starv_thresh(starvThresh);
+		//panic("sched_init_MLFQ() is not implemented yet...!!");
 
 	}
 
@@ -321,8 +332,43 @@ struct Env* fos_scheduler_MLFQ()
 
 	//TODO: [PROJECT'26.IM#3] CPU SCHEDULING - [3] fos_scheduler_MLFQ
 	//Your code is here
+	struct Env *cur_env = get_cpu_proc();
+
+	if (cur_env != NULL){
+		if (cur_env->priority < num_of_ready_queues - 1){
+			cur_env->priority++;
+			}
+		cur_env->waiting_ticks = 0;
+		sched_insert_ready(cur_env);
+	}
+
+	struct Env *next_env = NULL;
+
+	for(int i = 0; i < num_of_ready_queues; i++)
+	{
+		if(queue_size(&(ProcessQueues.env_ready_queues[i])) > 0){
+
+			next_env = dequeue(&(ProcessQueues.env_ready_queues[i]));
+			break;
+		}
+	}
+
+	if(next_env != NULL)
+	{
+		next_env->waiting_ticks = 0;
+		uint8 q = quantums[next_env->priority];
+		if (q > 0){
+			cpuclk_set_counter(q);
+		}
+		else
+		{
+			cpuclk_stop();
+		}
+	}
+
+	return next_env;
 	//Comment the following line
-	panic("fos_scheduler_MLFQ() is not implemented yet...!!");
+	//panic("fos_scheduler_MLFQ() is not implemented yet...!!");
 }
 
 //=========================
@@ -359,8 +405,30 @@ void clock_interrupt_handler(struct Trapframe* tf)
 	{
 		//TODO: [PROJECT'26.IM#3] CPU SCHEDULING - [4] clock_interrupt_handler
 		//Your code is here
+		acquire_kspinlock(&(ProcessQueues.qlock));
+		{
+			for(int i = 1; i < num_of_ready_queues ; i ++){
+				struct Env *ptr_env = LIST_FIRST(&(ProcessQueues.env_ready_queues[i]));
+				while(ptr_env != NULL){
+					struct Env *next_in_q = ptr_env->prev_next_info.le_next;
+
+
+					ptr_env->waiting_ticks++;
+
+						if(starvation_thresh > 0 && ptr_env->waiting_ticks >= starvation_thresh ){
+							remove_from_queue(&(ProcessQueues.env_ready_queues[i]), ptr_env);
+							ptr_env->priority--;
+							ptr_env->waiting_ticks = 0;
+							sched_insert_ready(ptr_env);
+				}
+
+			ptr_env = next_in_q;
+				}
+			}
+		}
+		release_kspinlock(&(ProcessQueues.qlock));
 		//Comment the following line
-		panic("clock_interrupt_handler() is not implemented yet...!!");
+		//panic("clock_interrupt_handler() is not implemented yet...!!");
 	}
 
 	/********DON'T CHANGE THESE LINES***********/
