@@ -368,10 +368,143 @@ unsigned int kheap_virtual_address(unsigned int physical_address)
 
 //	A call with virtual_address = null is equivalent to kmalloc().
 //	A call with new_size = zero is equivalent to kfree().
+static void *krealloc_blocks(void *virtual_address, uint32 new_size)
+{
+    void *nva = kmalloc(new_size);
+    if (nva != NULL)
+    {
+        memcpy(nva, virtual_address, new_size);
+        kfree(virtual_address);
+    }
+    return nva;
+}
+
+static void *krealloc_pages(void *virtual_address, uint32 new_size)
+{
+    int32 searching = (uint32)virtual_address;
+    uint32 *eltabel = NULL;
+    uint32 elindex = pageindex(virtual_address);
+
+    if (searching % PAGE_SIZE != 0 || PGinfo[elindex].elstatus == Aused)
+        panic("invalid");
+
+    uint32 elsize = PGinfo[elindex].elsize;
+    uint32 newpages = ROUNDUP(new_size, PAGE_SIZE) / PAGE_SIZE;
+
+    if (newpages == elsize)
+    {
+        return searching;
+    }
+    else if (newpages < elsize)
+    {
+        uint32 elend = elindex + newpages;
+        uint32 elendpages = elsize - newpages;
+        for (uint32 i = 0; i < elendpages; i++)
+        {
+            uint32 try = pageVA(elend + i);
+            struct FrameInfo *frame = get_frame_info(ptr_page_directory, try, &eltabel);
+            if (frame != NULL)
+                elfram2V[to_frame_number(frame)] = 0;
+            unmap_frame(ptr_page_directory, try);
+        }
+        PGinfo[elindex].elsize = newpages;
+        PGinfo[elend].elsize = elendpages;
+        PGinfo[elend].elstatus = Aused;
+        freeingPGes(pageVA(elend));
+    }
+    // new pages > old pages
+    else
+    {
+        uint32 extra = newpages - elsize, next = elindex + elsize;
+        bool mwgod = 0;
+        if (pageVA(next) < kheapPageAllocBreak && PGinfo[next].elstatus == Afree && PGinfo[next].elsize >= extra)
+        {
+            mwgod = 1;
+            uint32 PGleft = PGinfo[next].elsize - extra;
+            LIST_REMOVE(&elfreeAreas, &PGinfo[next]);
+            PGinfo[next].elsize = 0;
+            PGinfo[next].elstatus = Aused;
+            if (PGleft)
+            {
+                PGinfo[next + extra].elsize = PGleft;
+                PGinfo[next + extra].elstatus = Afree;
+                LIST_INSERT_TAIL(&elfreeAreas, PGinfo[next + extra]);
+            }
+        }
+        else if (pageVA(next) == kheapPageAllocBreak && extra <= (KERNEL_HEAP_MAX - kheapPageAllocBreak) / PAGE_SIZE)
+        {
+            mwgod = 1;
+            kheapPageAllocBreak += extra * PAGE_SIZE;
+        }
+
+        if (mwgod)
+        {
+            for (uint32 i = 0; i < extra; i++)
+            {
+                uint32 try = pageVA(next + i);
+                struct FrameInfo *frame = NULL;
+                allocate_frame(&frame);
+                map_frame(ptr_page_directory, frame, try, PERM_WRITEABLE);
+                elfram2V[to_frame_number(frame)] = try;
+            }
+            PGinfo[elindex].elsize = newpages;
+            return virtual_address;
+        }
+
+        void *nva = kmalloc(new_size);
+        if (nva != NULL)
+        {
+            memcpy(nva, virtual_address, elsize * PAGE_SIZE);
+            kfree(virtual_address);
+        }
+        return nva;
+    }
+}
+
 void *krealloc(void *virtual_address, uint32 new_size)
 {
-	//TODO: [PROJECT'26.BONUS#1] KERNEL REALLOC - krealloc
-	//Your code is here
-	//Comment the following line
-	panic("krealloc() is not implemented yet...!!");
+    uint32 searching = (uint32)virtual_address;
+
+    if (virtual_address == NULL)
+    {
+        searching = (uint32)kmalloc(new_size);
+        return (void *)searching;
+    }
+
+    if (new_size == 0)
+    {
+        kfree(virtual_address);
+        return NULL;
+    }
+
+    if (new_size > KERNEL_HEAP_MAX - KERNEL_HEAP_START)
+        return NULL;
+
+    if (searching >= kheapPageAllocBreak || searching < kheapPageAllocStart)
+    {
+        panic("invalid input");
+    }
+
+    bool maskaelkey = holding_kspinlock(&ellockk);
+    if (!maskaelkey)
+    {
+        acquire_kspinlock(&ellockk);
+    }
+
+    uint32 perms = pt_get_page_permissions(ptr_page_directory, searching);
+    if (perms == (uint32)-1 || !(perms & PERM_PRESENT))
+    {
+        if (!maskaelkey)
+            release_kspinlock(&ellockk);
+        panic("invalid input");
+    }
+
+    void *try;
+    if (perms & PERM_BUDDY)
+        try = krealloc_blocks(virtual_address, new_size);
+    else
+        try = krealloc_pages(virtual_address, new_size);
+    if (!maskaelkey)
+        release_kspinlock(&ellockk);
+    return try;
 }
