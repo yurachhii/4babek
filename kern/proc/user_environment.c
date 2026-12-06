@@ -68,7 +68,6 @@ void free_environment(struct Env* e);
 void * create_user_directory();
 /*2024*/
 void* create_user_kern_stack(uint32* ptr_user_page_directory);
-void delete_user_kern_stack(struct Env* e);
 //======================
 static int program_segment_alloc_map_copy_workingset(struct Env *e, struct ProgramSegment* seg, uint32* allocated_pages, uint32 remaining_ws_pages, uint32* lastTableNumber);
 void initialize_environment(struct Env* e, uint32* ptr_user_page_directory, unsigned int phys_user_page_directory);
@@ -480,7 +479,43 @@ void env_free(struct Env *e)
 	{
 		//Your code is here
 		//Comment the following line
-		panic("env_free() is not implemented yet...!!");
+//		panic("env_free() is not implemented yet...!!");
+		// first required
+		if(e->myMailBox != NULL) ipc_delete_env_mailbox(e);
+
+
+
+		struct WorkingSetElement *workingset;
+		while(LIST_FIRST(&e->page_WS_active_list)!= NULL){
+			workingset = LIST_FIRST(&e->page_WS_active_list);
+			unmap_frame(e->env_page_directory ,workingset->virtual_address);
+			LIST_REMOVE(&e->page_WS_active_list ,workingset);
+			kfree((void *)workingset);
+		}
+		while(LIST_FIRST(&e->page_WS_second_list)!= NULL){
+			workingset = LIST_FIRST(&e->page_WS_second_list);
+			unmap_frame(e->env_page_directory,workingset->virtual_address);
+			LIST_REMOVE(&e->page_WS_second_list ,workingset);
+			kfree((void *)workingset);
+		}
+		e->page_last_WS_element = NULL;
+
+//		PDX();
+		for(uint32 i = 0 ; i < PDX(USER_TOP) ; i++){
+//			int get_page_table(uint32 *ptr_page_directory,
+//			const uint32 virtual_address, uint32 **ptr_page_table)
+			uint32 va= i<<22 ,*ptr_page_table = NULL;
+			get_page_table(e->env_page_directory,va,&ptr_page_table);
+			if(ptr_page_table!=NULL){
+				kfree(ptr_page_table);
+//pd_clear_page_dir_entry(uint32* directory, uint32 virtual_address)
+				pd_clear_page_dir_entry(e->env_page_directory,va);
+			}
+
+		}
+		kfree(e->env_page_directory);
+		e->env_cr3 = 0; // that one base register
+		e->env_page_directory = NULL;
 	}
 
 	// [*] remove the array of prepaged VAs
@@ -1004,6 +1039,10 @@ void delete_user_kern_stack(struct Env* e)
 	//TODO: [PROJECT'26.BONUS#4] EXIT #2 - [2] delete_user_kern_stack
 	// Write your code here, remove the panic and write your code
 //	panic("delete_user_kern_stack() is not implemented yet...!!");
+pt_set_page_permissions(ptr_page_directory, (uint32)e->kstack, PERM_PRESENT, 0);
+tlbflush();
+kfree(e->kstack);
+e->kstack=NULL;
 
 	//Delete the allocated space for the user kernel stack of this process "e"
 	//remember to delete the bottom GUARD PAGE (i.e. not mapped)

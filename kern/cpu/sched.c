@@ -117,6 +117,13 @@ fos_scheduler(void)
 					switchkvm();
 					struct Env* __e__ = c->proc;
 					set_cpu_proc(NULL);
+					if(status == ENV_EXIT){
+						sched_remove_exit(__e__);
+						release_kspinlock(&ProcessQueues.qlock);
+						  delete_user_kern_stack(__e__);
+						  env_free(__e__);
+						  acquire_kspinlock(&ProcessQueues.qlock);
+					}
 				}
 			}
 		} while(next_env);

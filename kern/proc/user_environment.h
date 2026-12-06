@@ -39,5 +39,5 @@ void env_exit(void);				//add the running env to the EXIT queue, then reinvoke t
 //void env_run(struct Env *e) __attribute__((noreturn));
 /*2025*/
 void env_init_percpu(void);				//Load GDT and segment descriptors of current cpu
-
+void delete_user_kern_stack(struct Env* e);
 #endif // !FOS_KERN_ENV_H
