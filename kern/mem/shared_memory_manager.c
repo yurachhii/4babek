@@ -177,9 +177,6 @@ int create_shared_object(int32 ownerID, char* shareName, uint32 size, uint8 isWr
 
 	uint32 numofpages = ROUNDUP(size, PAGE_SIZE) / PAGE_SIZE;
 	uint32 VirtualAD = (uint32)virtual_address;
-	int i = 0;
-
-	uint32 VirtualAD = (uint32)virtual_address;
 	uint32 VirtualAD_TOP = ROUNDUP(VirtualAD + size, PAGE_SIZE);
 	int i = 0;
 
