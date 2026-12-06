@@ -354,17 +354,19 @@ struct Env* fos_scheduler_MLFQ()
 	}
 
 	if(next_env != NULL)
-	{
-		next_env->waiting_ticks = 0;
-		uint8 q = quantums[next_env->priority];
-		if (q > 0){
-			cpuclk_set_counter(q);
-		}
-		else
 		{
-			cpuclk_stop();
+			next_env->waiting_ticks = 0;
+			uint8 q = quantums[next_env->priority];
+			if (q > 0)
+			{
+				cpuclk_restart();
+				cpuclk_set_counter(q);
+			}
+			else
+			{
+				cpuclk_stop();
+			}
 		}
-	}
 
 	return next_env;
 	//Comment the following line

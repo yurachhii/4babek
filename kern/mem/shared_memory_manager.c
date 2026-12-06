@@ -179,11 +179,14 @@ int create_shared_object(int32 ownerID, char* shareName, uint32 size, uint8 isWr
 	uint32 VirtualAD = (uint32)virtual_address;
 	int i = 0;
 
-	while (VirtualAD < VirtualAD)
-		{
+	uint32 VirtualAD = (uint32)virtual_address;
+	uint32 VirtualAD_TOP = ROUNDUP(VirtualAD + size, PAGE_SIZE);
+	int i = 0;
+
+	while (VirtualAD < VirtualAD_TOP) {
 			struct FrameInfo* frame = NULL;
 			allocate_frame(&frame);
-			if (frame == NULL) return E_NO_SHARE;
+			if (frame == NULL) { return E_NO_SHARE; }
 			map_frame(myenv->env_page_directory, frame, VirtualAD, PERM_USER | PERM_WRITEABLE);
 			NewShareOB->framesStorage[i] = frame;
 
