@@ -140,6 +140,7 @@ void sched_insert_ready(struct Env* env)
 	{
 		//cprintf("\nInserting %d into ready queue 0\n", env->env_id);
 		env->env_status = ENV_READY ;
+		env->isExpandedBefore = env->priority;
 		enqueue(&(ProcessQueues.env_ready_queues[env->priority]), env);
 	}
 }
@@ -248,6 +249,8 @@ void sched_new_env(struct Env* e)
 	//add the given env to the scheduler NEW queue
 	assert (e!=NULL);
 	{
+		e->priority = 0;
+		e->waiting_ticks = 0;
 		sched_insert_new(e);
 	}
 
@@ -347,8 +350,8 @@ void sched_exit_env(uint32 envId)
 	if (found)
 	{
 		cprintf("[SCHED_EXIT_ENV] process is found\n");
+		ptr_env->isExpandedBefore = ptr_env->priority;
 		sched_insert_exit(ptr_env);
-
 		//If it's the curenv, then reinvoke the scheduler as there's no meaning to return back
 		//to an exited env. Status already set to EXIT in the sched_insert_exit()
 		//It's the fos_scheduler task to release the lock on the Qs after context_switch to it from
@@ -684,7 +687,8 @@ void sched_set_starv_thresh(uint32 starvThresh)
 	//TODO: [PROJECT'26.IM#3] CPU SCHEDULING - [1] sched_set_starv_thresh
 	//Your code is here
 	//Comment the following line
-	panic("sched_set_starv_thresh() is not implemented yet...!!");
+	//panic("sched_set_starv_thresh() is not implemented yet...!!");
+	starvation_thresh = starvThresh;
 }
 /************************************************************************************/
 
