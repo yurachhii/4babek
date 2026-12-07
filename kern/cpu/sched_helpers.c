@@ -251,6 +251,7 @@ void sched_new_env(struct Env* e)
 	{
 		e->priority = 0;
 		e->waiting_ticks = 0;
+		e->isExpandedBefore = 0;
 		sched_insert_new(e);
 	}
 

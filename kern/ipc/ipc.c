@@ -189,24 +189,21 @@ int sys_ipc_send(uint32 destMailboxHandle, struct Message *msg)
 	}
 	else
 	{
-		int result = ipc_get_mailbox(destMailboxHandle, &receiverMailBox, 2);
-		if (result != 0)
-		{
-			return E_MB_NOT_EXIST;
-		}
-		bool Found = 0;
-		for (int i = 0; i < MB_MAX_SENDERS; i++)
-		{
-			if (msg->senderID == receiverMailBox->senders[i])
-			{
-				Found = 1;
-				break;
-			}
-		}
-		if (!Found)
-		{
-			return E_MB_INV_REQUEST;
-		}
+		ipc_get_mailbox(destMailboxHandle, &receiverMailBox, 2);
+		if(receiverMailBox==NULL) return E_MB_NOT_EXIST;
+//		bool Found = 0;
+//		for (int i = 0; i < MB_MAX_SENDERS; i++)
+//		{
+//			if (msg->senderID == receiverMailBox->senders[i])
+//			{
+//				Found = 1;
+//				break;
+//			}
+//		}
+//		if (!Found)
+//		{
+//			return E_MB_INV_REQUEST;
+//		}
 	}
 	acquire_kspinlock(&receiverMailBox->lk);
 	while (receiverMailBox->msgsCnt >= MSG_MAX_SIZE)
@@ -252,24 +249,24 @@ int sys_ipc_receive(uint32 srcMailboxHandle, struct Message *msg)
 	}
 	else
 	{
-		int checking = ipc_get_mailbox(srcMailboxHandle, &receiverMailBox, 3);
-		if (checking < 0 || receiverMailBox == NULL)
+		ipc_get_mailbox(srcMailboxHandle, &receiverMailBox, 3);
+		if (receiverMailBox == NULL)
 		{
 			return E_MB_NOT_EXIST;
 		}
-		bool Found = 0;
-		for (int i = 0; i < MB_MAX_RECEIVERS; i++)
-		{
-			if (msg->receiverID == receiverMailBox->receivers[i])
-			{
-				Found = 1;
-				break;
-			}
-		}
-		if (!Found)
-		{
-			return E_MB_INV_REQUEST;
-		}
+//		bool Found = 0;
+//		for (int i = 0; i < MB_MAX_RECEIVERS; i++)
+//		{
+//			if (msg->receiverID == receiverMailBox->receivers[i])
+//			{
+//				Found = 1;
+//				break;
+//			}
+//		}
+//		if (!Found)
+//		{
+//			return E_MB_INV_REQUEST;
+//		}
 	}
 	acquire_kspinlock(&receiverMailBox->lk);
 	while (receiverMailBox->msgsCnt == 0)

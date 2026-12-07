@@ -481,7 +481,11 @@ void env_free(struct Env *e)
 		//Comment the following line
 //		panic("env_free() is not implemented yet...!!");
 		// first required
+
+		if (e == get_cpu_proc())
+		            switchkvm();
 		if(e->myMailBox != NULL) ipc_delete_env_mailbox(e);
+
 
 
 
@@ -500,6 +504,7 @@ void env_free(struct Env *e)
 		}
 		e->page_last_WS_element = NULL;
 
+
 //		PDX();
 		for(uint32 i = 0 ; i < PDX(USER_TOP) ; i++){
 //			int get_page_table(uint32 *ptr_page_directory,
@@ -508,14 +513,18 @@ void env_free(struct Env *e)
 			get_page_table(e->env_page_directory,va,&ptr_page_table);
 			if(ptr_page_table!=NULL){
 				kfree(ptr_page_table);
+
+
 //pd_clear_page_dir_entry(uint32* directory, uint32 virtual_address)
 				pd_clear_page_dir_entry(e->env_page_directory,va);
 			}
 
 		}
+
 		kfree(e->env_page_directory);
 		e->env_cr3 = 0; // that one base register
 		e->env_page_directory = NULL;
+
 	}
 
 	// [*] remove the array of prepaged VAs
