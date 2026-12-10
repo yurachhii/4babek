@@ -4,14 +4,14 @@ Extending the **FOS** educational operating system with memory management, fault
 
 ## Team Members
 
-| Name | GitHub |
-|---|---|
-| Mariam Ghanem | [@yurachhii](https://github.com/yurachhii) |
-| Haneen Afifi | [@haneen35](https://github.com/haneen35) |
-| Hannah | [@Hannahcide](https://github.com/Hannahcide) |
-| Malak Hussien | [@malakh11037](https://github.com/malakh11037) |
-| Manar Eid | [@manarreid](https://github.com/manarreid) |
-| Donia Gamal | [@UnknownUser7717](https://github.com/UnknownUser7717) |
+| Name | GitHub | Individual Module |
+|---|---|---|
+| Mariam Ghanem | [@yurachhii](https://github.com/yurachhii) | IPC #1 |
+| Haneen Afifi | [@haneen35](https://github.com/haneen35) | CPU Scheduling |
+| Hannah | [@Hannahcide](https://github.com/Hannahcide) | IPC #2 |
+| Malak Hussien | [@malakh11037](https://github.com/malakh11037) | Fault Handler II (Replacement) |
+| Manar Eid | [@manarreid](https://github.com/manarreid) | User Heap |
+| Donia Gamal | [@UnknownUser7717](https://github.com/UnknownUser7717) | Shared Memory |
 
 ## Project Structure
 
