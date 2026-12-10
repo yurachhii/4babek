@@ -6,7 +6,7 @@ Extending the **FOS** educational operating system with memory management, fault
 
 | Name | GitHub |
 |---|---|
-| yurachhii | [@yurachhii](https://github.com/yurachhii) |
+| Mariam Ghanem | [@yurachhii](https://github.com/yurachhii) |
 | Haneen Afifi | [@haneen35](https://github.com/haneen35) |
 | Hannah | [@Hannahcide](https://github.com/Hannahcide) |
 | Malak Hussien | [@malakh11037](https://github.com/malakh11037) |
